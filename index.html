@@ -45,8 +45,7 @@ table{border-collapse:collapse;width:100%;font-size:12px;display:block;overflow:
 </section>
 <details class="settings" open><summary>Editable scanner settings</summary>
 <div class="settings-grid">
-<label class="setting">Bullish RSI threshold<input id="rsiBull" type="number" min="1" max="99" step="0.5" value="70"></label>
-<label class="setting">Bearish RSI threshold<input id="rsiBear" type="number" min="1" max="99" step="0.5" value="30"></label>
+<div class="setting" style="grid-column:1/-1"><strong>RSI thresholds by timeframe</strong><div id="rsiThresholdGrid" class="settings-grid"></div></div>
 <label class="setting">OI change threshold (%)<input id="oiThreshold" type="number" min="0.01" max="100" step="0.05" value="0.5"></label>
 <label class="setting">Minimum 24h quote volume ($)<input id="minVolume" type="number" min="0" step="100000" value="2000000"></label>
 <label class="setting">Maximum universe<input id="maxUniverse" type="number" min="1" max="100" step="1" value="20"></label>
@@ -64,7 +63,7 @@ const API='https://fapi.binance.com', WS='wss://fstream.binance.com/market/strea
 const RSI_TFS=['1m','3m','5m','15m','30m','1h','2h','4h'];
 const state={running:false,tickers:new Map(),symbols:[],sockets:[],candles:new Map(),oi:new Map(),qualified:new Map(),alerts:{rsi:[],bull:[],bear:[]},diagnostics:new Set(),lastMacd:new Map(),timer:null,oiTimer:null,refreshTimer:null};
 const $=id=>document.getElementById(id);
-const settings=()=>({bull:+$('rsiBull').value,bear:+$('rsiBear').value,oi:+$('oiThreshold').value,volume:+$('minVolume').value,max:Math.max(1,Math.min(100,+$('maxUniverse').value||20)),oiMs:Math.max(5,+$('oiInterval').value||10)*1000,macdTf:$('macdTf').value});
+const settings=()=>({thresholds:Object.fromEntries(RSI_TFS.map(tf=>[tf,{bull:+$('bull-'+tf).value,bear:+$('bear-'+tf).value}])),oi:+$('oiThreshold').value,volume:+$('minVolume').value,max:Math.max(1,Math.min(100,+$('maxUniverse').value||20)),oiMs:Math.max(5,+$('oiInterval').value||10)*1000,macdTf:$('macdTf').value});
 const num=x=>Number.isFinite(+x)?+x:0, fmt=x=>Number.isFinite(x)?x.toFixed(1):'—';
 function setStatus(text,mode){$('wsStatus').textContent=text;$('wsDot').className='dot '+(mode||'');}
 function key(sym,tf){return sym+'|'+tf}
@@ -78,7 +77,7 @@ function macdHist(closes){const [fast,slow,signal]=($('macdParams').value.split(
 function closesFor(sym,tf){return (state.candles.get(key(sym,tf))||[]).slice(-250).map(x=>x.close);}
 function checkCoin(sym){const cfg=settings(),t=state.tickers.get(sym);if(!t)return;const volume=num(t.q);const oi=state.oi.get(sym)||[];const changes={};for(const mins of [1,5,15,30]){const past=oi.find(x=>x.t<=Date.now()-mins*60000);const latest=oi[oi.length-1];changes[mins]=past&&latest&&past.v?((latest.v-past.v)/past.v)*100:NaN;}
 const oiPass=Object.values(changes).some(v=>Number.isFinite(v)&&Math.abs(v)>=cfg.oi);const volPass=volume>=cfg.volume;
-let best=null;for(const tf of RSI_TFS){const vals=closesFor(sym,tf),r=calcRsi(vals);if(!Number.isFinite(r))continue;if(r>=cfg.bull){best={tf,r,direction:'bullish'};break;}if(r<=cfg.bear){best={tf,r,direction:'bearish'};break;}}
+let best=null;for(const tf of RSI_TFS){const vals=closesFor(sym,tf),r=calcRsi(vals);if(!Number.isFinite(r))continue;const th=cfg.thresholds[tf]||{bull:70,bear:30};if(r>=th.bull){best={tf,r,direction:'bullish'};break;}if(r<=th.bear){best={tf,r,direction:'bearish'};break;}}
 const rsiPass=!!best;const qualified=state.qualified.get(sym);if(!qualified&&rsiPass&&oiPass&&volPass){state.qualified.set(sym,{since:Date.now(),expires:Date.now()+86400000,direction:best.direction,tf:best.tf});pushAlert('rsi',sym,best.tf,best.r,best.direction);}
 if(qualified&&qualified.expires>Date.now())monitorMacd(sym);
 updateDiagnostic(sym,{volume,changes,rsiPass,best,oiPass,volPass});}
@@ -99,7 +98,7 @@ $('clearDiag').onclick=()=>{state.diagnostics.clear();renderDiagnostics();if(sta
 $('diagRows').onclick=e=>{const s=e.target.dataset.remove;if(s){state.diagnostics.delete(s);renderDiagnostics();}};
 for(const id of ['rsiFilter','bullFilter','bearFilter'])$(id).onchange=renderAlerts;
 $('saveSettings').onclick=()=>{localStorage.setItem('reversalCheckSettings',JSON.stringify(settings()));$('saveStatus').textContent='Saved locally. Restart scanning to apply stream changes.';};
-try{const saved=JSON.parse(localStorage.getItem('reversalCheckSettings')||'null');if(saved){$('rsiBull').value=saved.bull??70;$('rsiBear').value=saved.bear??30;$('oiThreshold').value=saved.oi??0.5;$('minVolume').value=saved.volume??2000000;$('maxUniverse').value=saved.max??20;$('oiInterval').value=(saved.oiMs??10000)/1000;$('macdTf').value=saved.macdTf??'1m';}}catch(e){}
+function buildRsiThresholds(saved={}){const box=$('rsiThresholdGrid');box.innerHTML=RSI_TFS.map(tf=>'<div class="setting"><span>'+tf+' bullish</span><input id="bull-'+tf+'" type="number" min="1" max="99" step="0.5" value="'+(saved[tf]?.bull??70)+'"></div><div class="setting"><span>'+tf+' bearish</span><input id="bear-'+tf+'" type="number" min="1" max="99" step="0.5" value="'+(saved[tf]?.bear??30)+'"></div>').join('');}\nlet savedSettings={};try{savedSettings=JSON.parse(localStorage.getItem('reversalCheckSettings')||'{}')||{};}catch(e){}buildRsiThresholds(savedSettings.thresholds||{});$('oiThreshold').value=savedSettings.oi??0.5;$('minVolume').value=savedSettings.volume??2000000;$('maxUniverse').value=savedSettings.max??20;$('oiInterval').value=(savedSettings.oiMs??10000)/1000;$('macdTf').value=savedSettings.macdTf??'1m';
 renderAlerts();renderDiagnostics();
 })();
 </script></body></html>
