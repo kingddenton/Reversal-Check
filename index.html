@@ -89,6 +89,10 @@ const STORE_QUAL='emaRsiQualifiedUniverseV1';
 const STORE_SETTINGS='emaScannerSettingsV1';
 const STORE_PROCESSED='emaRsiProcessedCandlesV1';
 let exchangeSymbols=null,matured=[],qualified=loadJson(STORE_QUAL,{}),processed=loadJson(STORE_PROCESSED,{}),latestValues={},candleCache={},rollingVolumeBySymbol=new Map(),oiBySymbol={},recoveringKeys=new Set(),scanRunning=false,autoRunning=false,wsRunning=false,refreshRunning=false,scanTimer=null,wsSockets=[],wsGeneration=0,wsTargetSignature='',lastRequestAt=0,nextRequestAt=0,requestSchedule=Promise.resolve(),requestFailures=0,lastScanAt=0;
+const emaAlertStates=new Map();let emaAudioContext=null;
+function armEmaAlarm(){try{const AudioCtx=window.AudioContext||window.webkitAudioContext;if(!AudioCtx)return;if(!emaAudioContext)emaAudioContext=new AudioCtx();if(emaAudioContext.state==='suspended')emaAudioContext.resume()}catch(e){log('EMA alarm audio unavailable: '+e.message)}}
+function playEmaAlarm(){try{if(!emaAudioContext)return;const ctx=emaAudioContext;if(ctx.state==='suspended')ctx.resume();const now=ctx.currentTime;[0,0.22].forEach((offset,i)=>{const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type='sine';osc.frequency.value=i?880:660;gain.gain.setValueAtTime(0.0001,now+offset);gain.gain.exponentialRampToValueAtTime(0.16,now+offset+0.015);gain.gain.exponentialRampToValueAtTime(0.0001,now+offset+0.16);osc.connect(gain);gain.connect(ctx.destination);osc.start(now+offset);osc.stop(now+offset+0.17)})}catch(e){log('EMA alarm could not play: '+e.message)}}
+function checkEmaAlarm(symbol,tf,snapshot){const stage=snapshot?(snapshot.e7<snapshot.e25&&snapshot.e7>snapshot.e99&&snapshot.e25>snapshot.e99?'EARLY BEARISH':snapshot.e7<snapshot.e25&&snapshot.e7<snapshot.e99&&snapshot.e25<snapshot.e99?'FULL BEARISH':'') : '';const key=symbol+'|'+tf,previous=emaAlertStates.get(key)||'';emaAlertStates.set(key,stage);if(stage&&stage!==previous){log('EMA CROSSOVER · '+symbol+' · '+tf+' · '+stage);playEmaAlarm()}}
 function loadJson(k,fallback){try{return JSON.parse(localStorage.getItem(k))||fallback}catch{return fallback}}
 
 const SETTINGS_FIELDS=['universeMode','changeThreshold','topCount','bottomCount','minVolume','rsiPeriod','rsiThreshold','scanInterval','concurrentWorkers'];
@@ -264,7 +268,7 @@ function handleWebSocketMessage(raw){
    if(snapshot){
     const row=latestValues[symbol]||{values:{},emas:{},macds:{},errors:[]};
     row.emas=row.emas||{};row.emas[tf.key]=snapshot;row.emaLiveAt=row.emaLiveAt||{};row.emaLiveAt[tf.key]=Date.now();
-    latestValues[symbol]=row;renderEmaBoxes();
+    latestValues[symbol]=row;checkEmaAlarm(symbol,tf.key,snapshot);renderEmaBoxes();
    }
   }
   return;
@@ -417,9 +421,9 @@ function scheduleUniverseRefresh(){
  if(!autoRunning)return;const seconds=Math.max(15,Math.min(3600,Number($('scanInterval').value)||60));
  clearTimeout(scanTimer);scanTimer=setTimeout(()=>refreshUniverseAndFeeds(),seconds*1000);
 }
-function startOnce(){wsRunning=true;$('stopBtn').disabled=false;if(!refreshRunning)refreshUniverseAndFeeds()}
+function startOnce(){armEmaAlarm();wsRunning=true;$('stopBtn').disabled=false;if(!refreshRunning)refreshUniverseAndFeeds()}
 function startAuto(){
- if(autoRunning)return;autoRunning=true;wsRunning=true;$('startBtn').disabled=true;$('stopBtn').disabled=false;
+ if(autoRunning)return;armEmaAlarm();autoRunning=true;wsRunning=true;$('startBtn').disabled=true;$('stopBtn').disabled=false;
  log('Live WebSocket monitoring and periodic market-universe refresh started.');if(!refreshRunning)refreshUniverseAndFeeds();
 }
 function stopAuto(){
