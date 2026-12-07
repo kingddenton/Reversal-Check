@@ -22,7 +22,6 @@ input,select,button{width:100%;border:1px solid var(--line);border-radius:7px;pa
 .ema-table th,.ema-table td{padding:6px 5px}
 .ema-table th:first-child,.ema-table td:first-child{text-align:left}
 .ema-table th{position:static}
-.ema-value{font-variant-numeric:tabular-nums}
 .ema-empty{color:var(--muted);font-size:12px}
 @media(max-width:600px){.ema-grid{grid-template-columns:1fr}}table{width:100%;border-collapse:collapse;min-width:1060px;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}th{position:sticky;top:0;background:#172438;color:var(--muted);font-size:11px;z-index:1}th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}td:first-child{color:var(--muted)}.green{color:var(--green);font-weight:750}.red{color:var(--red);font-weight:750}.amber{color:var(--amber);font-weight:750}.rsi-purple{color:#c084fc;font-weight:750}.rsi-yellow{color:#facc15;font-weight:750}.rsi-blue{color:#60a5fa;font-weight:750}.rsi-brown{color:#b77945;font-weight:750}.pill{display:inline-block;padding:2px 6px;border-radius:5px;background:#20344d;font-size:11px;font-weight:750}.qual-row{background:rgba(54,211,153,.055)}.log{max-height:150px;overflow:auto;font:12px/1.5 ui-monospace,monospace;color:var(--muted)}.log div{padding:3px 0;border-bottom:1px solid #202c40}
 @media(max-width:850px){.controls{grid-template-columns:repeat(2,minmax(0,1fr))}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:480px){main{padding:9px}.controls{grid-template-columns:1fr 1fr}h1{font-size:19px}}
@@ -435,12 +434,13 @@ function renderQualified(){
 function renderEmaBoxes(){
  ['1m','3m','5m','15m'].forEach(tf=>{
   const target=$('emaBox_'+tf);if(!target)return;
-  const rows=matured.map((coin,i)=>{
+  const rows=matured.map(coin=>{
    const e=latestValues[coin.symbol]?.emas?.[tf];
-   if(!e)return '<tr><td><b>'+coin.symbol+'</b></td><td colspan="3" class="muted">Loading</td></tr>';
-   return '<tr><td><b>'+coin.symbol+'</b></td><td class="ema-value">'+emaFmt(e.e7)+'</td><td class="ema-value">'+emaFmt(e.e25)+'</td><td class="ema-value">'+emaFmt(e.e99)+'</td></tr>';
+   if(!e)return '<tr><td><b>'+coin.symbol+'</b></td><td class="muted">Loading</td></tr>';
+   const cls=e.alignment==='BULLISH'?'green':e.alignment==='BEARISH'?'red':'amber';
+   return '<tr><td><b>'+coin.symbol+'</b></td><td class="'+cls+'">'+e.alignment+'</td></tr>';
   }).join('');
-  target.innerHTML=rows?'<div class="table-wrap" style="max-height:240px"><table class="ema-table"><thead><tr><th>Coin</th><th>EMA 7</th><th>EMA 25</th><th>EMA 99</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<div class="ema-empty">No coins in the matured universe.</div>';
+  target.innerHTML=rows?'<div class="table-wrap" style="max-height:240px"><table class="ema-table"><thead><tr><th>Coin</th><th>EMA interpretation</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<div class="ema-empty">No coins in the matured universe.</div>';
  });
 }
 function renderDiagnostic(){
