@@ -251,11 +251,24 @@ function handleClosedKline(symbol,tf,close,high,low,time){
 function handleWebSocketMessage(raw){
  let msg;try{msg=JSON.parse(raw)}catch(e){return}
  if(msg&&msg.code){log('WebSocket error '+msg.code+': '+msg.msg);return}
- const data=msg.data||msg;if(data.e==='aggTrade'){handleAggregateTrade(data);return}const k=data.k;if(!k||!k.x)return;
+ const data=msg.data||msg;if(data.e==='aggTrade'){handleAggregateTrade(data);return}const k=data.k;if(!k)return;
  const tf=TIMEFRAMES.find(t=>t.interval===k.i);if(!tf)return;
- const symbol=String(k.s||data.s||'').toUpperCase(),close=Number(k.c),high=Number(k.h),low=Number(k.l),time=Number(k.T);
- if(!symbol||!Number.isFinite(close)||!Number.isFinite(high)||!Number.isFinite(low)||!Number.isFinite(time))return;
+ const symbol=String(k.s||data.s||'').toUpperCase(),close=Number(k.c),high=Number(k.h),low=Number(k.l),time=Number(k.T),openTime=Number(k.t);
+ if(!symbol||!Number.isFinite(close)||!Number.isFinite(high)||!Number.isFinite(low)||!Number.isFinite(time)||!Number.isFinite(openTime))return;
  const key=symbol+'|'+tf.key,cache=candleCache[key],last=cache?.times?.[cache.times.length-1];
+ // Use the forming candle's current close for live EMA interpretation only.
+ // Do not append it to the completed-candle cache or affect RSI/qualification.
+ if(!k.x){
+  if(['1m','3m','5m','15m'].includes(tf.key)&&cache&&openTime>last){
+   const snapshot=emaSnapshot(cache.closes.concat(close));
+   if(snapshot){
+    const row=latestValues[symbol]||{values:{},emas:{},macds:{},errors:[]};
+    row.emas=row.emas||{};row.emas[tf.key]=snapshot;row.emaLiveAt=row.emaLiveAt||{};row.emaLiveAt[tf.key]=Date.now();
+    latestValues[symbol]=row;renderEmaBoxes();
+   }
+  }
+  return;
+ }
  const ms={'1m':60000,'3m':180000,'5m':300000,'15m':900000,'30m':1800000,'1h':3600000,'2h':7200000,'4h':14400000}[tf.key];
  if(!cache||time-last>ms*1.5){
   if(!recoveringKeys.has(key)){recoveringKeys.add(key);const period=Math.max(2,Math.min(100,Number($('rsiPeriod').value)||14)),threshold=Math.max(1,Math.min(99,Number($('rsiThreshold').value)||80));bootstrapTimeframe(symbol,tf,period,threshold).then(r=>{const row=latestValues[symbol]||{values:{},emas:{},macds:{},errors:[]};row.values[tf.key]=r.value;if(r.ema)row.emas[tf.key]=r.ema;if(r.macd)row.macds[tf.key]=r.macd;row.sts=row.sts||{};row.sts[tf.key]=r.st;latestValues[symbol]=row;r.crosses.forEach(h=>{if(admit(symbol,[h])){saveState();renderQualified();log('ADMITTED '+symbol+' · recovered '+tf.label+' RSI crossing')}});renderDiagnostic([])}).catch(e=>log('REST recovery '+symbol+' '+tf.label+': '+e.message)).finally(()=>{saveState();recoveringKeys.delete(key)})}
