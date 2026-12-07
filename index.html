@@ -92,7 +92,8 @@ let exchangeSymbols=null,matured=[],qualified=loadJson(STORE_QUAL,{}),processed=
 const emaAlertStates=new Map();let emaAudioContext=null;
 function armEmaAlarm(){try{const AudioCtx=window.AudioContext||window.webkitAudioContext;if(!AudioCtx)return;if(!emaAudioContext)emaAudioContext=new AudioCtx();if(emaAudioContext.state==='suspended')emaAudioContext.resume()}catch(e){log('EMA alarm audio unavailable: '+e.message)}}
 function playEmaAlarm(){try{if(!emaAudioContext)return;const ctx=emaAudioContext;if(ctx.state==='suspended')ctx.resume();const now=ctx.currentTime;[0,0.22].forEach((offset,i)=>{const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type='sine';osc.frequency.value=i?880:660;gain.gain.setValueAtTime(0.0001,now+offset);gain.gain.exponentialRampToValueAtTime(0.16,now+offset+0.015);gain.gain.exponentialRampToValueAtTime(0.0001,now+offset+0.16);osc.connect(gain);gain.connect(ctx.destination);osc.start(now+offset);osc.stop(now+offset+0.17)})}catch(e){log('EMA alarm could not play: '+e.message)}}
-function checkEmaAlarm(symbol,tf,snapshot){const stage=snapshot?(snapshot.e7<snapshot.e25&&snapshot.e7>snapshot.e99&&snapshot.e25>snapshot.e99?'EARLY BEARISH':snapshot.e7<snapshot.e25&&snapshot.e7<snapshot.e99&&snapshot.e25<snapshot.e99?'FULL BEARISH':'') : '';const key=symbol+'|'+tf,previous=emaAlertStates.get(key)||'';emaAlertStates.set(key,stage);if(stage&&stage!==previous){log('EMA CROSSOVER · '+symbol+' · '+tf+' · '+stage);playEmaAlarm()}}
+function emaStage(snapshot){return snapshot?(snapshot.e7<snapshot.e25&&snapshot.e7>snapshot.e99&&snapshot.e25>snapshot.e99?'EARLY BEARISH':snapshot.e7<snapshot.e25&&snapshot.e7<snapshot.e99&&snapshot.e25<snapshot.e99?'FULL BEARISH':''):''}
+function checkEmaAlarm(symbol,tf,snapshot){const stage=emaStage(snapshot),key=symbol+'|'+tf,previous=emaAlertStates.has(key)?emaAlertStates.get(key):emaStage(latestValues[symbol]?.emas?.[tf]);emaAlertStates.set(key,stage);if(stage&&stage!==previous){log('EMA CROSSOVER · '+symbol+' · '+tf+' · '+stage);playEmaAlarm()}}
 function loadJson(k,fallback){try{return JSON.parse(localStorage.getItem(k))||fallback}catch{return fallback}}
 
 const SETTINGS_FIELDS=['universeMode','changeThreshold','topCount','bottomCount','minVolume','rsiPeriod','rsiThreshold','scanInterval','concurrentWorkers'];
@@ -267,8 +268,8 @@ function handleWebSocketMessage(raw){
    const snapshot=emaSnapshot(cache.closes.concat(close));
    if(snapshot){
     const row=latestValues[symbol]||{values:{},emas:{},macds:{},errors:[]};
-    row.emas=row.emas||{};row.emas[tf.key]=snapshot;row.emaLiveAt=row.emaLiveAt||{};row.emaLiveAt[tf.key]=Date.now();
-    latestValues[symbol]=row;checkEmaAlarm(symbol,tf.key,snapshot);renderEmaBoxes();
+    row.emas=row.emas||{};checkEmaAlarm(symbol,tf.key,snapshot);row.emas[tf.key]=snapshot;row.emaLiveAt=row.emaLiveAt||{};row.emaLiveAt[tf.key]=Date.now();
+    latestValues[symbol]=row;renderEmaBoxes();
    }
   }
   return;
