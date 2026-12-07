@@ -436,11 +436,15 @@ function renderEmaBoxes(){
   const target=$('emaBox_'+tf);if(!target)return;
   const rows=matured.map(coin=>{
    const e=latestValues[coin.symbol]?.emas?.[tf];
-   if(!e)return '<tr><td><b>'+coin.symbol+'</b></td><td class="muted">Loading</td></tr>';
-   const cls=e.alignment==='BULLISH'?'green':e.alignment==='BEARISH'?'red':'amber';
-   return '<tr><td><b>'+coin.symbol+'</b></td><td class="'+cls+'">'+e.alignment+'</td></tr>';
-  }).join('');
-  target.innerHTML=rows?'<div class="table-wrap" style="max-height:240px"><table class="ema-table"><thead><tr><th>Coin</th><th>EMA interpretation</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<div class="ema-empty">No coins in the matured universe.</div>';
+   if(!e||![e.e7,e.e25,e.e99].every(Number.isFinite))return '';
+   const earlyBearish=e.e7<e.e25&&e.e7>e.e99&&e.e25>e.e99;
+   const fullBearish=e.e7<e.e25&&e.e7<e.e99&&e.e25<e.e99;
+   if(!earlyBearish&&!fullBearish)return '';
+   const label=earlyBearish?'EARLY BEARISH':'FULL BEARISH';
+   const cls=earlyBearish?'amber':'green';
+   return '<tr><td><b>'+coin.symbol+'</b></td><td class="'+cls+'">'+label+'</td></tr>';
+  }).filter(Boolean).join('');
+  target.innerHTML=rows?'<div class="table-wrap" style="max-height:240px"><table class="ema-table"><thead><tr><th>Coin</th><th>Bearish stage</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<div class="ema-empty">No qualifying bearish EMA arrangements.</div>';
  });
 }
 function renderDiagnostic(){
