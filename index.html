@@ -1,119 +1,555 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Reversal-Check</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EMA Scanner · RSI Qualified Universe</title>
 <style>
-:root{color-scheme:dark;--bg:#0b1020;--panel:#131b2e;--line:#26334d;--muted:#91a0ba;--text:#edf2ff;--green:#35d49a;--red:#ff6577;--blue:#7ca8ff;--amber:#f4c66a}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.4 Inter,system-ui,Arial,sans-serif}
-header{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--line);gap:12px;flex-wrap:wrap}
-h1{font-size:20px;margin:0}h2{font-size:14px;margin:0;font-weight:700;letter-spacing:.03em}
-.sub,.muted{color:var(--muted);font-size:12px}.status{display:flex;align-items:center;gap:8px}.dot{width:8px;height:8px;border-radius:50%;background:var(--amber)}.dot.on{background:var(--green)}.dot.off{background:var(--red)}
-main{padding:16px;max-width:1600px;margin:auto}.toolbar,.panel,.diagnostics,.settings{background:var(--panel);border:1px solid var(--line);border-radius:12px}
-.toolbar{padding:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
-.wsdiag{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:-4px 0 14px}.wsdiag-head{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:6px}.wsrow{display:grid;grid-template-columns:minmax(130px,1fr) minmax(110px,1fr) minmax(130px,2fr);gap:8px;padding:5px 0;border-top:1px solid var(--line);font-size:11px}.wsok{color:var(--green)}.wsbad{color:var(--red)}.wswait{color:var(--amber)}
-button,input,select{font:inherit;color:var(--text);background:#0d1527;border:1px solid var(--line);border-radius:7px;padding:8px 10px}
-button{cursor:pointer}button.primary{background:#244b8f;border-color:#3769b9}button:disabled{opacity:.5;cursor:not-allowed}
-label{display:flex;gap:6px;align-items:center;color:var(--muted);font-size:12px}input[type=number]{width:76px}
-.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-.panel{min-width:0;overflow:hidden}.panel-head{padding:12px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:8px}
-.panel-head select{max-width:120px;padding:6px;font-size:12px}.entries{padding:6px 10px;min-height:110px;max-height:390px;overflow:auto}
-.entry{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:7px 8px;border-bottom:1px solid #202b40;font-variant-numeric:tabular-nums}
-.entry:last-child{border:0}.entry.hot{color:var(--red);background:#4a1c2a55;border-radius:5px}.empty{color:var(--muted);padding:16px 8px;font-size:12px}
-.diagnostics{margin-top:14px;padding:12px}.diag-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.diag-controls{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
-table{border-collapse:collapse;width:100%;font-size:12px;display:block;overflow:auto;white-space:nowrap}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:600}
-.settings{margin-top:14px;padding:12px}.settings summary{cursor:pointer;font-weight:700}.settings-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:12px}
-.setting{display:flex;flex-direction:column;gap:4px}.setting input{width:100%}
-.footer{margin-top:12px;color:var(--muted);font-size:11px}
-@media(max-width:800px){.grid{grid-template-columns:1fr}.entries{max-height:220px}main{padding:10px}}
-</style></head>
-<body>
-<header><div><h1>Reversal-Check</h1><div class="sub">Binance USDⓈ-M · RSI admission + MACD flips</div></div><div class="status"><span class="dot" id="wsDot"></span><span id="wsStatus">Connecting market stream…</span></div></header>
-<main>
-<div class="toolbar">
-<button class="primary" id="startBtn">Start scanning</button><button id="stopBtn">Stop</button>
-<span class="muted" id="universeStatus">Universe loading…</span><span class="muted" id="qualifiedStatus">Qualified: 0</span>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#121d2d;--line:#26374b;--muted:#91a4b8;--text:#e8f0f8;--green:#36d399;--red:#fb7185;--amber:#fbbf24;--blue:#60a5fa}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}main{max-width:1700px;margin:auto;padding:14px}
+.top{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}h1{font-size:22px;margin:0}h2{font-size:16px;margin:0 0 10px}.sub,.note,.muted{color:var(--muted)}.sub{margin:5px 0 14px}.note{font-size:12px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin:9px 0}
+.controls{display:grid;grid-template-columns:repeat(4,minmax(145px,1fr));gap:9px}.field label{display:block;color:var(--muted);font-size:11px;font-weight:750;margin-bottom:5px}
+input,select,button{width:100%;border:1px solid var(--line);border-radius:7px;padding:8px;background:#0c1625;color:var(--text);font:inherit}button{cursor:pointer;font-weight:750;background:#1d4ed8;border-color:#2563eb}button.secondary{background:#18283b;border-color:var(--line)}button.stop{background:#7f1d1d;border-color:#991b1b}button:disabled{opacity:.45;cursor:not-allowed}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:11px}.actions button{width:auto;min-width:125px}
+.status{display:inline-flex;align-items:center;gap:7px;background:#1c2940;padding:5px 9px;border-radius:20px;color:var(--muted);font-size:12px}.dot{width:8px;height:8px;border-radius:50%;background:var(--amber)}.dot.live{background:var(--green)}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.metric{background:#0c1625;border:1px solid var(--line);border-radius:8px;padding:9px;min-width:0}.metric small{display:block;color:var(--muted);font-size:11px}.metric strong{display:block;font-size:19px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.table-wrap{overflow:auto;max-height:540px;border:1px solid var(--line);border-radius:7px}table{width:100%;border-collapse:collapse;min-width:1060px;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}th{position:sticky;top:0;background:#172438;color:var(--muted);font-size:11px;z-index:1}th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}td:first-child{color:var(--muted)}.green{color:var(--green);font-weight:750}.red{color:var(--red);font-weight:750}.amber{color:var(--amber);font-weight:750}.rsi-purple{color:#c084fc;font-weight:750}.rsi-yellow{color:#facc15;font-weight:750}.rsi-blue{color:#60a5fa;font-weight:750}.rsi-brown{color:#b77945;font-weight:750}.pill{display:inline-block;padding:2px 6px;border-radius:5px;background:#20344d;font-size:11px;font-weight:750}.qual-row{background:rgba(54,211,153,.055)}.log{max-height:150px;overflow:auto;font:12px/1.5 ui-monospace,monospace;color:var(--muted)}.log div{padding:3px 0;border-bottom:1px solid #202c40}.tf-boxes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;overflow-x:auto;align-items:stretch}.tf-box{background:#0c1625;border:1px solid var(--line);border-radius:8px;min-width:0;overflow:hidden}.tf-box h3{font-size:14px;margin:0;padding:9px 10px;border-bottom:1px solid var(--line);color:var(--text)}.tf-filter{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:8px 10px;border-bottom:1px solid var(--line);background:#101c2c}.tf-filter label{display:flex;align-items:center;gap:5px;color:var(--muted);font-size:11px}.tf-filter input{width:100%;min-width:0;background:#091321;border:1px solid var(--line);border-radius:5px;color:var(--text);padding:5px;font:12px inherit;font-variant-numeric:tabular-nums}.tf-filter-error{grid-column:1/-1;color:var(--red);font-size:11px}.htf-panel-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:10px}.htf-panel{border:1px solid var(--line);border-radius:8px;background:#0c1625;padding:10px;min-width:0}.htf-panel h3{font-size:13px;margin:0 0 8px}.htf-group-title{font-size:10px;color:var(--muted);font-weight:800;margin:7px 0 4px}.htf-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}.htf-directions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.htf-options label,.htf-directions label{display:flex;align-items:center;gap:5px;color:var(--muted);font-size:11px;white-space:nowrap}.htf-options input,.htf-directions input{width:auto;margin:0;accent-color:#60a5fa}.st-filter,.macd-filter{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px;row-gap:0;align-items:center;padding:8px 10px;background:#101c2c;border-bottom:1px solid var(--line)}.st-filter label,.macd-filter label{display:flex;align-items:center;justify-content:flex-start;gap:5px;min-width:0;width:100%;color:var(--muted);font-size:11px;cursor:pointer;white-space:nowrap;flex-wrap:nowrap}.st-filter input,.macd-filter input{width:auto;min-width:0;flex:0 0 auto;margin:0;accent-color:#60a5fa}.tf-box-list{height:620px;max-height:620px;overflow-y:auto;overflow-x:hidden;padding:4px 10px;box-sizing:border-box}.tf-coin{display:flex;justify-content:space-between;align-items:center;gap:12px;height:31px;min-height:31px;box-sizing:border-box;padding:6px 0;border-bottom:1px solid #202c40;font-variant-numeric:tabular-nums}.tf-coin:last-child{border-bottom:0}.tf-coin.macd-alert{background:rgba(96,165,250,.16);animation:macdFlash .65s steps(2,end) infinite}.macd-alert-tag{font-size:10px;font-weight:800;padding:2px 5px;border-radius:4px;white-space:nowrap;background:#1d4ed8;color:#fff}.macd-alert.macd-bear .macd-alert-tag{background:#9f1239}@keyframes macdFlash{50%{background:rgba(96,165,250,.02)}}.tf-coin-name{font-weight:700;overflow:hidden;text-overflow:ellipsis}.tf-coin-value{font-weight:750;text-align:right}.tf-coin-volume{min-width:42px;color:var(--muted);font-size:11px;text-align:right;white-space:nowrap}.tf-empty{padding:10px 0;color:var(--muted);font-size:12px}
+@media(max-width:850px){.controls{grid-template-columns:repeat(2,minmax(0,1fr))}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.tf-boxes{grid-template-columns:repeat(5,minmax(180px,1fr))}}@media(max-width:480px){main{padding:9px}.controls{grid-template-columns:1fr 1fr}.tf-boxes{grid-template-columns:repeat(5,minmax(180px,1fr))}h1{font-size:19px}}
+</style>
+</head>
+<body><main>
+<div class="top"><h1>EMA Scanner · RSI Qualified Universe</h1><span class="status"><i class="dot" id="liveDot"></i><span id="statusText">Stopped</span></span></div>
+<p class="sub">Binance USDⓈ-M USDT perpetuals · Live WebSocket RSI/EMA monitor · 24H OI value change · No trading · No API key required</p>
+
+<section class="panel">
+<h2>Stage 1 · Matured market universe</h2>
+<div class="controls">
+ <div class="field"><label for="universeMode">UNIVERSE SELECTION</label><select id="universeMode"><option value="threshold" selected>24H change threshold</option><option value="topbottom">Top X / Bottom X</option></select></div>
+ <div class="field" id="thresholdField"><label for="changeThreshold">24H CHANGE THRESHOLD (%)</label><input id="changeThreshold" type="number" min="0" step="1" value="10"></div>
+ <div class="field" id="topField" style="display:none"><label for="topCount">TOP GAINERS</label><input id="topCount" type="number" min="0" max="200" step="1" value="10"></div>
+ <div class="field" id="bottomField" style="display:none"><label for="bottomCount">BOTTOM LOSERS</label><input id="bottomCount" type="number" min="0" max="200" step="1" value="10"></div>
+ <div class="field"><label for="minVolume">MIN 24H QUOTE VOLUME (USDT)</label><input id="minVolume" type="number" min="0" step="100000" value="2000000"></div>
+ <div class="field"><label for="rsiPeriod">RSI PERIOD</label><input id="rsiPeriod" type="number" min="2" max="100" value="14"></div>
+ <div class="field"><label for="rsiThreshold">RSI CROSS THRESHOLD</label><input id="rsiThreshold" type="number" min="1" max="99" step="0.5" value="80"></div>
+ <div class="field"><label for="scanInterval">UNIVERSE REFRESH INTERVAL (SECONDS)</label><input id="scanInterval" type="number" min="15" max="3600" step="15" value="60"></div>
+ <div class="field"><label for="concurrentWorkers">CONCURRENT WORKERS</label><input id="concurrentWorkers" type="number" min="1" max="20" step="1" value="8"></div>
 </div>
-<section class="wsdiag"><div class="wsdiag-head"><strong>WEBSOCKET DIAGNOSTICS</strong><span class="muted" id="wsOverall">Not started</span></div><div id="wsRows" class="muted">Press Start scanning to connect.</div></section>
-<section class="grid">
-<div class="panel"><div class="panel-head"><h2>RSI ALERTS</h2><select id="rsiFilter"><option value="all">All directions</option><option value="bullish">Bullish only</option><option value="bearish">Bearish only</option></select></div><div class="entries" id="rsiAlerts"><div class="empty">No RSI alerts yet</div></div></div>
-<div class="panel"><div class="panel-head"><h2>BULLISH MACD FLIPS</h2><select id="bullFilter"><option value="all">All</option><option value="hot">RSI above 88</option></select></div><div class="entries" id="bullAlerts"><div class="empty">No bullish flips yet</div></div></div>
-<div class="panel"><div class="panel-head"><h2>BEARISH MACD FLIPS</h2><select id="bearFilter"><option value="all">All</option><option value="hot">RSI above 88</option></select></div><div class="entries" id="bearAlerts"><div class="empty">No bearish flips yet</div></div></div>
+<div class="note" style="margin-top:9px">Eligible market: actively trading Binance USDⓈ-M perpetual contracts quoted in USDT only; excludes COIN-M and USDC-margined contracts. The $2M minimum is applied before the 24H price-mover selection. Threshold mode includes all coins at or above +10% and at or below −10%. Top/Bottom mode ranks gainers and losers separately. Concurrent workers control initial REST candle-history loading only; live monitoring is handled by WebSocket subscriptions.</div>
+<div class="actions"><button id="saveSettingsBtn" class="secondary" type="button">Save settings</button><button id="resetBtn" class="secondary" type="button">Reset</button><button id="scanBtn">Connect / refresh once</button><button id="startBtn">Start continuous scanning</button><button class="stop" id="stopBtn" disabled>Stop</button></div>
 </section>
-<section class="diagnostics">
-<div class="diag-head"><div><h2>DIAGNOSTIC MONITOR</h2><div class="muted">Track suspected missed coins without automatically qualifying them.</div></div><span class="muted" id="diagCount">0 tracked</span></div>
-<div class="diag-controls"><input id="diagSymbol" placeholder="e.g. BTCUSDT" maxlength="20"><button id="addDiag">Track coin</button><button id="clearDiag">Clear diagnostics</button></div>
-<table><thead><tr><th>Coin</th><th>24h Vol</th><th>RSI gate</th><th>MACD</th><th>Reason / status</th><th></th></tr></thead><tbody id="diagRows"><tr><td colspan="6" class="muted">No diagnostic coins added</td></tr></tbody></table>
+
+<section class="panel">
+<h2>Universe diagnostics</h2>
+<div class="stats">
+ <div class="metric"><small>Trading USDT perpetuals</small><strong id="allContracts">—</strong></div>
+ <div class="metric"><small>Passed 24H volume</small><strong id="volumePassed">—</strong></div>
+ <div class="metric"><small>Matured universe</small><strong id="maturedCount">—</strong></div>
+ <div class="metric"><small>RSI-qualified coins</small><strong id="qualifiedCount">0</strong></div>
+</div>
+<div class="note" id="universeStatus" style="margin-top:9px">Universe has not been built yet.</div>
+<div class="note" id="scanStatus" style="margin-top:5px">RSI and EMA update from Binance WebSocket kline streams. Admission occurs as soon as a candle closes above the threshold after the previous completed candle was at or below it. REST is used for market discovery and initial candle history.</div>
 </section>
-<details class="settings" open><summary>Editable scanner settings</summary>
-<div class="settings-grid">
-<div class="setting" style="grid-column:1/-1"><strong>RSI(14) thresholds by timeframe — bullish minimum and bearish maximum are separate</strong><div id="rsiThresholdGrid" class="settings-grid"></div></div>
-<label class="setting">Minimum 24h quote volume ($)<input id="minVolume" type="number" min="0" step="100000" value="2000000"></label>
-<label class="setting">Maximum universe<input id="maxUniverse" type="number" min="1" max="100" step="1" value="20"></label>
-<label class="setting">MACD timeframe<select id="macdTf"><option value="1m" selected>1m</option><option value="3m">3m</option><option value="5m">5m</option><option value="15m">15m</option></select></label>
-<label class="setting">MACD fast / slow / signal<input id="macdParams" value="12,26,9"></label>
-</div><div style="margin-top:12px"><button id="saveSettings">Save settings</button><span class="muted" id="saveStatus"></span></div>
-<div class="footer">RSI period is fixed at 14. Each timeframe has an independent bullish minimum and bearish maximum. Admission is OR logic: meeting either direction's threshold on any one timeframe is sufficient. Alerts expire after 5 minutes; qualification lasts 24 hours. Maximum 40 visible entries per panel.</div>
-</details>
-<div class="footer">Market prices, candles and 24h ticker volume use Binance WebSocket streams.</div>
+
+<section class="panel">
+<h2>Universal rolling volume filters</h2>
+<div class="note">Enabled filters apply to all four RSI timeframe boxes (1m, 3m, 5m and 15m). They use the existing rolling Binance volume feed and make no additional Binance requests.</div>
+<div class="controls" style="margin-top:9px">
+ <div class="field"><label><input id="volumeFilter5mEnabled" type="checkbox" style="width:auto;margin-right:6px"> ENABLE 5M MINIMUM VOLUME</label><input id="volumeFilter5mMin" type="number" min="0" step="10000" value="0" aria-label="Minimum rolling 5 minute quote volume in USDT"></div>
+ <div class="field"><label><input id="volumeFilter15mEnabled" type="checkbox" style="width:auto;margin-right:6px"> ENABLE 15M MINIMUM VOLUME</label><input id="volumeFilter15mMin" type="number" min="0" step="10000" value="0" aria-label="Minimum rolling 15 minute quote volume in USDT"></div>
+ <div class="field"><label><input id="oiFilterEnabled" type="checkbox" style="width:auto;margin-right:6px"> ENABLE 24H OI CHANGE FILTER</label><div class="tf-filter"><label>Min % <input id="oiFilterMin" type="number" step="0.1" placeholder="Any" aria-label="Minimum 24 hour open interest change percentage"></label><label>Max % <input id="oiFilterMax" type="number" step="0.1" placeholder="Any" aria-label="Maximum 24 hour open interest change percentage"></label></div></div>
+</div>
+</section>
+
+<section class="panel">
+<h2>RSI by timeframe</h2>
+<div class="tf-boxes">
+ <div class="tf-box"><h3>1m</h3><div class="tf-filter"><label>Min <input class="rsi-filter-input" id="rsiMin1m" type="number" min="0" max="100" step="0.1" value="0" aria-label="1m minimum RSI"></label><label>Max <input class="rsi-filter-input" id="rsiMax1m" type="number" min="0" max="100" step="0.1" value="100" aria-label="1m maximum RSI"></label></div><div class="tf-filter change-filter"><label>24H Min <input class="change-filter-input" id="changeMin1m" type="number" step="0.1" placeholder="Any" aria-label="1m minimum 24 hour price change"></label><label>24H Max <input class="change-filter-input" id="changeMax1m" type="number" step="0.1" placeholder="Any" aria-label="1m maximum 24 hour price change"></label></div><div class="st-filter"><label><input class="st-filter-input" id="stBull1m" type="checkbox" aria-label="1m bullish Supertrend filter"> Bullish</label><label><input class="st-filter-input" id="stBear1m" type="checkbox" aria-label="1m bearish Supertrend filter"> Bearish</label></div><div class="st-filter macd-filter"><label><input class="macd-filter-input" id="macdBull1m" type="checkbox" aria-label="1m bullish MACD filter"> MACD Bullish</label><label><input class="macd-filter-input" id="macdBear1m" type="checkbox" aria-label="1m bearish MACD filter"> MACD Bearish</label></div><div class="tf-box-list" id="rsiBox1m"><div class="tf-empty">Waiting for data</div></div></div>
+ <div class="tf-box"><h3>3m</h3><div class="tf-filter"><label>Min <input class="rsi-filter-input" id="rsiMin3m" type="number" min="0" max="100" step="0.1" value="0" aria-label="3m minimum RSI"></label><label>Max <input class="rsi-filter-input" id="rsiMax3m" type="number" min="0" max="100" step="0.1" value="100" aria-label="3m maximum RSI"></label></div><div class="tf-filter change-filter"><label>24H Min <input class="change-filter-input" id="changeMin3m" type="number" step="0.1" placeholder="Any" aria-label="3m minimum 24 hour price change"></label><label>24H Max <input class="change-filter-input" id="changeMax3m" type="number" step="0.1" placeholder="Any" aria-label="3m maximum 24 hour price change"></label></div><div class="st-filter"><label><input class="st-filter-input" id="stBull3m" type="checkbox" aria-label="3m bullish Supertrend filter"> Bullish</label><label><input class="st-filter-input" id="stBear3m" type="checkbox" aria-label="3m bearish Supertrend filter"> Bearish</label></div><div class="st-filter macd-filter"><label><input class="macd-filter-input" id="macdBull3m" type="checkbox" aria-label="3m bullish MACD filter"> MACD Bullish</label><label><input class="macd-filter-input" id="macdBear3m" type="checkbox" aria-label="3m bearish MACD filter"> MACD Bearish</label></div><div class="tf-box-list" id="rsiBox3m"><div class="tf-empty">Waiting for data</div></div></div>
+ <div class="tf-box"><h3>5m</h3><div class="tf-filter"><label>Min <input class="rsi-filter-input" id="rsiMin5m" type="number" min="0" max="100" step="0.1" value="0" aria-label="5m minimum RSI"></label><label>Max <input class="rsi-filter-input" id="rsiMax5m" type="number" min="0" max="100" step="0.1" value="100" aria-label="5m maximum RSI"></label></div><div class="tf-filter change-filter"><label>24H Min <input class="change-filter-input" id="changeMin5m" type="number" step="0.1" placeholder="Any" aria-label="5m minimum 24 hour price change"></label><label>24H Max <input class="change-filter-input" id="changeMax5m" type="number" step="0.1" placeholder="Any" aria-label="5m maximum 24 hour price change"></label></div><div class="st-filter"><label><input class="st-filter-input" id="stBull5m" type="checkbox" aria-label="5m bullish Supertrend filter"> Bullish</label><label><input class="st-filter-input" id="stBear5m" type="checkbox" aria-label="5m bearish Supertrend filter"> Bearish</label></div><div class="st-filter macd-filter"><label><input class="macd-filter-input" id="macdBull5m" type="checkbox" aria-label="5m bullish MACD filter"> MACD Bullish</label><label><input class="macd-filter-input" id="macdBear5m" type="checkbox" aria-label="5m bearish MACD filter"> MACD Bearish</label></div><div class="tf-box-list" id="rsiBox5m"><div class="tf-empty">Waiting for data</div></div></div>
+ <div class="tf-box"><h3>15m</h3><div class="tf-filter"><label>Min <input class="rsi-filter-input" id="rsiMin15m" type="number" min="0" max="100" step="0.1" value="0" aria-label="15m minimum RSI"></label><label>Max <input class="rsi-filter-input" id="rsiMax15m" type="number" min="0" max="100" step="0.1" value="100" aria-label="15m maximum RSI"></label></div><div class="tf-filter change-filter"><label>24H Min <input class="change-filter-input" id="changeMin15m" type="number" step="0.1" placeholder="Any" aria-label="15m minimum 24 hour price change"></label><label>24H Max <input class="change-filter-input" id="changeMax15m" type="number" step="0.1" placeholder="Any" aria-label="15m maximum 24 hour price change"></label></div><div class="st-filter"><label><input class="st-filter-input" id="stBull15m" type="checkbox" aria-label="15m bullish Supertrend filter"> Bullish</label><label><input class="st-filter-input" id="stBear15m" type="checkbox" aria-label="15m bearish Supertrend filter"> Bearish</label></div><div class="st-filter macd-filter"><label><input class="macd-filter-input" id="macdBull15m" type="checkbox" aria-label="15m bullish MACD filter"> MACD Bullish</label><label><input class="macd-filter-input" id="macdBear15m" type="checkbox" aria-label="15m bearish MACD filter"> MACD Bearish</label></div><div class="tf-box-list" id="rsiBox15m"><div class="tf-empty">Waiting for data</div></div></div>
+ <div class="tf-box"><h3>RSI Above Threshold · All Timeframes</h3><div class="tf-filter"><label style="grid-column:1/-1">Minimum RSI <input id="rsiAllTfThreshold" type="number" min="0" max="100" step="0.1" value="93" aria-label="All timeframe RSI display threshold"></label><label style="grid-column:1/-1">Minimum upward 1m price change (%) <input id="rsiAllTfPriceChangeMin" type="number" min="0" step="0.1" value="5" aria-label="Minimum upward one minute price change percentage"></label></div><div class="tf-box-list" id="rsiBoxAllTf"><div class="tf-empty">Waiting for data</div></div></div>
+</div>
+<div class="htf-panel-grid">
+ <div class="htf-panel"><h3>Shared HTF Supertrend · applies to 1m / 3m / 5m</h3><div class="htf-group-title">REQUIRED HTF TIMEFRAMES (ALL SELECTED MUST PASS)</div><div class="htf-options"><label><input id="htfStTf15m" type="checkbox"> 15m</label><label><input id="htfStTf30m" type="checkbox"> 30m</label><label><input id="htfStTf1h" type="checkbox"> 1h</label></div></div>
+ <div class="htf-panel"><h3>Shared HTF MACD · applies to 1m / 3m / 5m</h3><div class="htf-group-title">REQUIRED HTF TIMEFRAMES (ALL SELECTED MUST PASS)</div><div class="htf-options"><label><input id="htfMacdTf15m" type="checkbox"> 15m</label><label><input id="htfMacdTf30m" type="checkbox"> 30m</label><label><input id="htfMacdTf1h" type="checkbox"> 1h</label></div></div>
+</div>
+</section>
+
+<section class="panel">
+<h2>Qualified universe · 24-hour retention</h2>
+<div class="note">Once admitted, a coin remains here for 24 hours from its first qualifying crossing. Falling RSI or leaving the matured market universe does not remove it early. A repeated cross does not restart its 24-hour timer.</div>
+<div class="table-wrap" style="margin-top:9px"><table><thead><tr><th>#</th><th>Coin</th><th>Trigger TF</th><th>RSI at cross</th><th>Admitted at</th><th>Expires at</th><th>Time remaining</th><th>1m</th><th>3m</th><th>5m</th><th>15m</th><th>30m</th><th>1H</th><th>2H</th><th>4H</th></tr></thead><tbody id="qualifiedRows"><tr><td colspan="15" class="muted">No coins admitted yet.</td></tr></tbody></table></div>
+</section>
+
+<section class="panel">
+<h2>Data Acquisition</h2>
+<div class="note">Displays the latest RSI from the most recently completed candle for every coin in the matured universe. A green value marks a fresh crossing detected by this scan. Qualified coins remain in the section above for their full 24-hour period.</div>
+<div class="table-wrap" style="margin-top:9px"><table><thead><tr><th>#</th><th>Coin</th><th>24H change</th><th>24H quote volume</th><th>24H OI change (USDT value)</th><th>1m RSI</th><th>3m RSI</th><th>5m RSI</th><th>15m RSI</th><th>30m RSI</th><th>1H RSI</th><th>2H RSI</th><th>4H RSI</th><th>1m ST</th><th>3m ST</th><th>5m ST</th><th>15m ST</th><th>30m ST</th><th>1H ST</th><th>2H ST</th><th>4H ST</th><th>1m EMA (7/25/99)</th><th>3m EMA (7/25/99)</th><th>5m EMA (7/25/99)</th><th>15m EMA (7/25/99)</th><th>1m MACD (12/26/9)</th><th>3m MACD (12/26/9)</th><th>5m MACD (12/26/9)</th><th>15m MACD (12/26/9)</th><th>Rolling 5m quote volume (USDT)</th><th>Rolling 15m quote volume (USDT)</th><th>Admission</th></tr></thead><tbody id="diagnosticRows"><tr><td colspan="32" class="muted">Run a scan to populate diagnostic values.</td></tr></tbody></table></div>
+</section>
+
+<section class="panel"><h2>Activity log</h2><div class="log" id="log"></div></section>
+<div class="note">Data source: Binance USDⓈ-M Futures WebSocket for live kline updates; REST is used for market discovery, initial candle history, and 24H OI value history (5m snapshots refreshed every 5 minutes). RSI uses Wilder smoothing. Only completed candles trigger admission. Qualified coins and processed candle timestamps are saved in this browser's local storage.</div>
 </main>
 <script>
-(() => {
-const API='https://fapi.binance.com', WS='wss://fstream.binance.com/market/stream?streams=';
-const RSI_TFS=['1m','3m','5m','15m','30m','1h','2h','4h'];
-const state={running:false,tickers:new Map(),symbols:[],sockets:[],wsConnections:new Map(),wsReconnect:new Map(),wsStats:new Map(),streamSignature:'',candles:new Map(),qualified:new Map(),alerts:{rsi:[],bull:[],bear:[]},diagnostics:new Set(),lastMacd:new Map(),timer:null,refreshTimer:null};
+'use strict';
+const API='https://fapi.binance.com';
+const TIMEFRAMES=[{key:'1m',label:'1m',interval:'1m'},{key:'3m',label:'3m',interval:'3m'},{key:'5m',label:'5m',interval:'5m'},{key:'15m',label:'15m',interval:'15m'},{key:'30m',label:'30m',interval:'30m'},{key:'1h',label:'1H',interval:'1h'},{key:'2h',label:'2H',interval:'2h'},{key:'4h',label:'4H',interval:'4h'}];
 const $=id=>document.getElementById(id);
-const settings=()=>({thresholds:Object.fromEntries(RSI_TFS.map(tf=>[tf,{bull:+$('bull-'+tf).value,bear:+$('bear-'+tf).value}])),volume:+$('minVolume').value,max:Math.max(1,Math.min(100,+$('maxUniverse').value||20)),macdTf:$('macdTf').value});
-const num=x=>Number.isFinite(+x)?+x:0, fmt=x=>Number.isFinite(x)?x.toFixed(1):'—';
-function setStatus(text,mode){$('wsStatus').textContent=text;$('wsDot').className='dot '+(mode||'');}
-function renderWsDiagnostics(){const rows=[...state.wsStats.entries()];$('wsRows').innerHTML=rows.length?rows.map(([id,x])=>'<div class="wsrow"><span>'+x.label+'</span><strong class="'+(x.state==='CONNECTED'?'wsok':x.state==='DISCONNECTED'||x.state==='ERROR'?'wsbad':'wswait')+'">'+x.state+'</strong><span>Last message: '+(x.last?new Date(x.last).toLocaleTimeString():'never')+' · '+(x.detail||'')+'</span></div>').join(''):'Press Start scanning to connect.';const up=rows.filter(([,x])=>x.state==='CONNECTED').length,down=rows.length-up;$('wsOverall').textContent=up+' connected · '+down+' not connected';}
-function updateWs(id,patch){const old=state.wsStats.get(id)||{label:id,state:'CONNECTING',last:0,detail:''};state.wsStats.set(id,{...old,...patch});renderWsDiagnostics();const rows=[...state.wsStats.values()];const live=rows.some(x=>x.state==='CONNECTED');const all=rows.length&&rows.every(x=>x.state==='CONNECTED');setStatus(all?'All market streams connected':live?'Market streams partially connected':rows.length?'Market streams disconnected':'Connecting market streams…',all?'on':live?'':'off');}
-function stopSockets(){for(const timer of state.wsReconnect.values())clearTimeout(timer);state.wsReconnect.clear();for(const ws of state.wsConnections.values()){try{ws.onclose=null;ws.close(1000,'Scanner stopping or refreshing streams');}catch(e){}}state.wsConnections.clear();state.sockets=[];}
-function key(sym,tf){return sym+'|'+tf}
-function pushAlert(kind,sym,tf,value,direction){const list=state.alerts[kind];const now=Date.now();const old=list.find(x=>x.sym===sym);const item={sym,tf,value,direction,at:now,expires:now+300000};if(old)Object.assign(old,item);else list.unshift(item);if(list.length>40)list.length=40;renderAlerts();}
-function renderPanel(id,kind,filter){const now=Date.now();state.alerts[kind]=state.alerts[kind].filter(x=>x.expires>now).slice(0,40);const el=$(id);let items=state.alerts[kind];if(filter==='bullish')items=items.filter(x=>x.direction==='bullish');if(filter==='bearish')items=items.filter(x=>x.direction==='bearish');if(filter==='hot')items=items.filter(x=>x.value>88);el.innerHTML=items.length?items.map(x=>'<div class="entry '+(x.value>88?'hot':'')+'" title="'+x.sym+' · '+x.tf+' · '+fmt(x.value)+'">'+x.sym+' — '+x.tf+' — '+fmt(x.value)+'</div>').join(''):'<div class="empty">No active alerts</div>';}
-function renderAlerts(){renderPanel('rsiAlerts','rsi',$('rsiFilter').value);renderPanel('bullAlerts','bull',$('bullFilter').value);renderPanel('bearAlerts','bear',$('bearFilter').value);}
-function saveQualifications(){localStorage.setItem('reversalQualified',JSON.stringify([...state.qualified.entries()]));}
-function prune(){const now=Date.now();for(const k of ['rsi','bull','bear'])state.alerts[k]=state.alerts[k].filter(x=>x.expires>now);let changed=false;for(const [s,q] of state.qualified)if(q.expires<=now){state.qualified.delete(s);changed=true;}if(changed)saveQualifications();$('qualifiedStatus').textContent='Qualified: '+state.qualified.size;renderAlerts();}
-function calcRsi(closes,period=14){if(closes.length<period+1)return NaN;let gain=0,loss=0;for(let i=1;i<=period;i++){const d=closes[i]-closes[i-1];if(d>0)gain+=d;else loss-=d;}let avgGain=gain/period,avgLoss=loss/period;for(let i=period+1;i<closes.length;i++){const d=closes[i]-closes[i-1],g=d>0?d:0,l=d<0?-d:0;avgGain=((avgGain*(period-1))+g)/period;avgLoss=((avgLoss*(period-1))+l)/period;}if(avgLoss===0)return avgGain===0?50:100;if(avgGain===0)return 0;const rs=avgGain/avgLoss;return 100-100/(1+rs);}
-function ema(values,period){const k=2/(period+1);let out=values[0];for(let i=1;i<values.length;i++)out=values[i]*k+out*(1-k);return out;}
-function macdHist(closes){const [fast,slow,signal]=($('macdParams').value.split(',').map(Number));if(!fast||!slow||!signal||closes.length<slow+signal+2)return NaN;let ef=closes[0],es=closes[0],k1=2/(fast+1),k2=2/(slow+1),diff=[];for(const c of closes){ef=c*k1+ef*(1-k1);es=c*k2+es*(1-k2);diff.push(ef-es);}const sig=ema(diff.slice(-Math.max(signal*4,signal+1)),signal);return diff[diff.length-1]-sig;}
-function closesFor(sym,tf){return (state.candles.get(key(sym,tf))||[]).slice(-250).map(x=>x.close);}
-function checkCoin(sym){const cfg=settings(),t=state.tickers.get(sym);if(!t)return;const volume=num(t.q);const volPass=volume>=cfg.volume;
-let best=null;const rsiMatches=[];for(const tf of RSI_TFS){const vals=closesFor(sym,tf),r=calcRsi(vals,14);if(!Number.isFinite(r))continue;const th=cfg.thresholds[tf]||{bull:70,bear:30};if(r>=th.bull)rsiMatches.push({tf,r,direction:'bullish'});else if(r<=th.bear)rsiMatches.push({tf,r,direction:'bearish'});}
-best=rsiMatches[0]||null;const rsiPass=rsiMatches.length>0;const qualified=state.qualified.get(sym);if(!qualified&&rsiPass&&volPass){state.qualified.set(sym,{since:Date.now(),expires:Date.now()+86400000,direction:best.direction,tf:best.tf,rsi:best.r});saveQualifications();pushAlert('rsi',sym,best.tf,best.r,best.direction);}
-if(qualified&&qualified.expires>Date.now())monitorMacd(sym);
-updateDiagnostic(sym,{volume,rsiPass,best,rsiMatches,volPass});}
-function monitorMacd(sym){const tf=settings().macdTf,closes=closesFor(sym,tf),hist=macdHist(closes);if(!Number.isFinite(hist))return;const prev=state.lastMacd.get(sym+'|'+tf);state.lastMacd.set(sym+'|'+tf,hist);if(prev===undefined)return;const r=calcRsi(closesFor(sym,tf));if(prev<=0&&hist>0)pushAlert('bull',sym,tf,r,'bullish');if(prev>=0&&hist<0)pushAlert('bear',sym,tf,r,'bearish');}
-function updateDiagnostic(sym,info={}){if(!state.diagnostics.has(sym))return;const row=$('diag-'+sym);if(!row)return;row.innerHTML='<td>'+sym+'</td><td>$'+Math.round(info.volume||num(state.tickers.get(sym)?.q)).toLocaleString()+'</td><td>'+(info.rsiPass?'PASS':'—')+'</td><td>'+((state.qualified.has(sym))?'MONITORING':'—')+'</td><td>'+(info.rsiPass?'RSI met':'RSI not met')+' / '+(info.volPass?'volume met':'volume below $2M minimum')+'</td><td><button data-remove="'+sym+'">×</button></td>';}
-function renderDiagnostics(){const body=$('diagRows');if(!state.diagnostics.size){body.innerHTML='<tr><td colspan="6" class="muted">No diagnostic coins added</td></tr>';}else{body.innerHTML=[...state.diagnostics].map(s=>'<tr id="diag-'+s+'"><td>'+s+'</td><td colspan="5" class="muted">Waiting for market data…</td></tr>').join('');for(const s of state.diagnostics)checkCoin(s);}$('diagCount').textContent=state.diagnostics.size+' tracked';}
-async function loadUniverse(){const [info,tickers]=await Promise.all([fetch(API+'/fapi/v1/exchangeInfo').then(r=>r.json()),fetch(API+'/fapi/v1/ticker/24hr').then(r=>r.json())]);const eligible=new Set(info.symbols.filter(x=>x.status==='TRADING'&&x.contractType==='PERPETUAL'&&x.quoteAsset==='USDT').map(x=>x.symbol));for(const t of tickers)if(eligible.has(t.symbol))state.tickers.set(t.symbol,t);const cfg=settings();state.symbols=tickers.filter(t=>eligible.has(t.symbol)&&num(t.quoteVolume)>=cfg.volume).sort((a,b)=>num(b.quoteVolume)-num(a.quoteVolume)).slice(0,cfg.max).map(t=>t.symbol);$('universeStatus').textContent=state.symbols.length+' pairs · $'+cfg.volume.toLocaleString()+' min 24h volume';}
-function connectStreams(force=false){
-const list=[...new Set([...state.symbols,...state.diagnostics,...state.qualified.keys()])];
-const all=[];for(const sym of list){for(const tf of RSI_TFS)all.push(sym.toLowerCase()+'@kline_'+tf);all.push(sym.toLowerCase()+'@kline_'+settings().macdTf);}
-const groups=[{id:'ticker',label:'24h ticker (!ticker@arr)',streams:['!ticker@arr'],kind:'ticker'}];
-for(let i=0;i<all.length;i+=180)groups.push({id:'klines-'+Math.floor(i/180+1),label:'Kline streams '+(Math.floor(i/180)+1),streams:all.slice(i,i+180),kind:'kline'});
-const signature=groups.map(g=>g.id+':'+g.streams.join('/')).join('|');
-if(!force&&signature===state.streamSignature&&state.wsConnections.size)return;
-stopSockets();state.streamSignature=signature;state.wsStats.clear();
-function handleKlineMessage(e){const d=JSON.parse(e.data),k=d.data||d;if(k.e!=='kline'||!k.k.x)return;const sym=k.s,tf=k.k.i,arr=state.candles.get(key(sym,tf))||[];const close=num(k.k.c);if(!arr.length||arr[arr.length-1].t!==k.k.t)arr.push({t:k.k.t,close});else arr[arr.length-1].close=close;if(arr.length>260)arr.shift();state.candles.set(key(sym,tf),arr);if(state.qualified.has(sym))monitorMacd(sym);checkCoin(sym);}
-function scheduleReconnect(group,attempt){if(!state.running)return;const delay=Math.min(60000,2000*Math.pow(2,Math.min(attempt,5)));updateWs(group.id,{state:'DISCONNECTED',detail:'retrying in '+Math.round(delay/1000)+'s'});const timer=setTimeout(()=>{state.wsReconnect.delete(group.id);openGroup(group,attempt);},delay);state.wsReconnect.set(group.id,timer);}
-function openGroup(group,attempt=0){if(!state.running)return;updateWs(group.id,{label:group.label,state:'CONNECTING',detail:attempt?'reconnect attempt '+attempt:'opening connection'});let ws;try{ws=new WebSocket(WS+group.streams.join('/'));}catch(err){updateWs(group.id,{state:'ERROR',detail:String(err.message||err)});scheduleReconnect(group,attempt+1);return;}state.wsConnections.set(group.id,ws);state.sockets=[...state.wsConnections.values()];ws.onopen=()=>{if(state.running)updateWs(group.id,{state:'CONNECTED',detail:group.streams.length+' streams · connection open'});};ws.onmessage=e=>{if(!state.running)return;updateWs(group.id,{last:Date.now(),detail:group.streams.length+' streams · data flowing'});try{if(group.kind==='ticker'){const d=JSON.parse(e.data),arr=d.data||d;if(Array.isArray(arr))for(const t of arr)if(state.tickers.has(t.s)||state.symbols.includes(t.s)){state.tickers.set(t.s,t);checkCoin(t.s);}}else handleKlineMessage(e);}catch(err){updateWs(group.id,{state:'ERROR',detail:'Message parse error: '+String(err.message||err)});}};ws.onerror=()=>updateWs(group.id,{state:'ERROR',detail:'Browser WebSocket error; waiting for close details'});ws.onclose=ev=>{if(state.wsConnections.get(group.id)===ws)state.wsConnections.delete(group.id);state.sockets=[...state.wsConnections.values()];if(!state.running)return;updateWs(group.id,{state:'DISCONNECTED',detail:'close code '+ev.code+' · '+(ev.reason||'no reason supplied')});scheduleReconnect(group,attempt+1);};}
-for(const group of groups)openGroup(group,0);
+const STORE_QUAL='emaRsiQualifiedUniverseV1';
+const STORE_SETTINGS='emaScannerSettingsV1';
+const STORE_PROCESSED='emaRsiProcessedCandlesV1';
+let exchangeSymbols=null,matured=[],qualified=loadJson(STORE_QUAL,{}),processed=loadJson(STORE_PROCESSED,{}),latestValues={},candleCache={},rollingVolumeBySymbol=new Map(),priceHistoryBySymbol=new Map(),oiBySymbol={},recoveringKeys=new Set(),scanRunning=false,autoRunning=false,wsRunning=false,refreshRunning=false,scanTimer=null,wsSockets=[],wsGeneration=0,wsTargetSignature='',lastRequestAt=0,nextRequestAt=0,requestSchedule=Promise.resolve(),requestFailures=0,lastScanAt=0;
+function loadJson(k,fallback){try{return JSON.parse(localStorage.getItem(k))||fallback}catch{return fallback}}
+const visibleSymbolsByTf={},macdCrossoverAlerts={};let macdAlertAudioContext=null;
+const SETTINGS_FIELDS=['universeMode','changeThreshold','topCount','bottomCount','minVolume','rsiPeriod','rsiThreshold','scanInterval','concurrentWorkers','rsiMin1m','rsiMax1m','rsiMin3m','rsiMax3m','rsiMin5m','rsiMax5m','rsiMin15m','rsiMax15m','changeMin1m','changeMax1m','changeMin3m','changeMax3m','changeMin5m','changeMax5m','changeMin15m','changeMax15m','stBull1m','stBear1m','stBull3m','stBear3m','stBull5m','stBear5m','stBull15m','stBear15m','macdBull1m','macdBear1m','macdBull3m','macdBear3m','macdBull5m','macdBear5m','macdBull15m','macdBear15m','htfStTf15m','htfStTf30m','htfStTf1h','htfMacdTf15m','htfMacdTf30m','htfMacdTf1h','rsiAllTfThreshold','rsiAllTfPriceChangeMin','volumeFilter5mEnabled','volumeFilter5mMin','volumeFilter15mEnabled','volumeFilter15mMin','oiFilterEnabled','oiFilterMin','oiFilterMax',];
+function saveSettings(){
+ const settings={};SETTINGS_FIELDS.forEach(id=>{const el=$(id);settings[id]=el.type==='checkbox'?el.checked:el.value});
+ try{localStorage.setItem(STORE_SETTINGS,JSON.stringify(settings));log('Scanner settings saved in this browser.');$('saveSettingsBtn').textContent='Settings saved';setTimeout(()=>$('saveSettingsBtn').textContent='Save settings',1800)}
+ catch(e){log('Could not save settings: '+e.message)}
 }
-async function preloadCandles(){const list=[...new Set([...state.symbols,...state.diagnostics,...state.qualified.keys()])];const jobs=[];for(const sym of list)for(const tf of RSI_TFS){jobs.push((async()=>{try{const d=await fetch(API+'/fapi/v1/klines?symbol='+sym+'&interval='+tf+'&limit=120').then(r=>r.json());if(Array.isArray(d))state.candles.set(key(sym,tf),d.slice(0,-1).map(x=>({t:x[0],close:num(x[4])})));}catch(e){}})());}for(const sym of list){jobs.push((async()=>{try{const tf=settings().macdTf,d=await fetch(API+'/fapi/v1/klines?symbol='+sym+'&interval='+tf+'&limit=120').then(r=>r.json());if(Array.isArray(d))state.candles.set(key(sym,tf),d.slice(0,-1).map(x=>({t:x[0],close:num(x[4])})));}catch(e){}})());}await Promise.all(jobs);for(const sym of list)checkCoin(sym);}
-async function start(){if(state.running)return;state.running=true;$('startBtn').disabled=true;try{await loadUniverse();setStatus('Loading candle history…','');await preloadCandles();connectStreams();state.timer=setInterval(prune,1000);state.refreshTimer=setInterval(async()=>{const oldSymbols=state.symbols.join(',');await loadUniverse();if(oldSymbols!==state.symbols.join(',')){await preloadCandles();connectStreams(true);}},60000);}catch(e){setStatus('Startup error: '+e.message,'off');state.running=false;$('startBtn').disabled=false;}}
-function stop(){state.running=false;stopSockets();state.streamSignature='';clearInterval(state.timer);clearInterval(state.refreshTimer);$('startBtn').disabled=false;setStatus('Scanner stopped','off');}
-$('startBtn').onclick=start;$('stopBtn').onclick=stop;
-$('addDiag').onclick=async()=>{const s=$('diagSymbol').value.trim().toUpperCase();if(!/^[A-Z0-9]{4,20}USDT$/.test(s))return alert('Enter a valid USDT perpetual symbol, e.g. BTCUSDT');if(state.diagnostics.has(s))return;state.diagnostics.add(s);$('diagSymbol').value='';renderDiagnostics();if(state.running){await preloadCandles();connectStreams(true);}};
-$('diagSymbol').addEventListener('keydown',e=>{if(e.key==='Enter')$('addDiag').click();});
-$('clearDiag').onclick=()=>{state.diagnostics.clear();renderDiagnostics();if(state.running)connectStreams();};
-$('diagRows').onclick=e=>{const s=e.target.dataset.remove;if(s){state.diagnostics.delete(s);renderDiagnostics();}};
-for(const id of ['rsiFilter','bullFilter','bearFilter'])$(id).onchange=renderAlerts;
-$('saveSettings').onclick=()=>{localStorage.setItem('reversalCheckSettings',JSON.stringify(settings()));$('saveStatus').textContent='Saved locally. Restart scanning to apply stream changes.';};
-function buildRsiThresholds(saved={}){const box=$('rsiThresholdGrid');box.innerHTML=RSI_TFS.map(tf=>'<div class="setting"><span>'+tf+' bullish minimum · RSI(14)</span><input id="bull-'+tf+'" aria-label="'+tf+' bullish minimum RSI 14" type="number" min="1" max="99" step="0.5" value="'+(saved[tf]?.bull??70)+'"></div><div class="setting"><span>'+tf+' bearish maximum · RSI(14)</span><input id="bear-'+tf+'" aria-label="'+tf+' bearish maximum RSI 14" type="number" min="1" max="99" step="0.5" value="'+(saved[tf]?.bear??30)+'"></div>').join('');}
-let savedSettings={};try{savedSettings=JSON.parse(localStorage.getItem('reversalCheckSettings')||'{}')||{};}catch(e){}buildRsiThresholds(savedSettings.thresholds||{});$('minVolume').value=savedSettings.volume??2000000;$('maxUniverse').value=savedSettings.max??20;$('macdTf').value=savedSettings.macdTf??'1m';
-try{const savedQ=JSON.parse(localStorage.getItem('reversalQualified')||'[]');for(const [sym,q] of savedQ)if(q&&q.expires>Date.now())state.qualified.set(sym,q);}catch(e){}
-renderAlerts();renderDiagnostics();
-})();
-</script></body></html>
+function restoreSettings(){
+ const settings=loadJson(STORE_SETTINGS,{});
+ SETTINGS_FIELDS.forEach(id=>{const el=$(id);if(settings[id]===undefined||!el)return;if(el.type==='checkbox'){if(typeof settings[id]==='boolean')el.checked=settings[id]}else el.value=String(settings[id])});
+}
+
+function saveState(){try{localStorage.setItem(STORE_QUAL,JSON.stringify(qualified));localStorage.setItem(STORE_PROCESSED,JSON.stringify(processed))}catch(e){log('Browser storage unavailable: '+e.message)}}
+function log(s){const el=document.createElement('div');el.textContent=new Date().toLocaleTimeString()+' · '+s;$('log').prepend(el)}
+function prepareMacdAlertAudio(){try{const AudioCtx=window.AudioContext||window.webkitAudioContext;if(AudioCtx){if(!macdAlertAudioContext)macdAlertAudioContext=new AudioCtx();if(macdAlertAudioContext.state==='suspended')macdAlertAudioContext.resume()}}catch(e){}}
+function playMacdAlertSound(direction){try{if(!macdAlertAudioContext||macdAlertAudioContext.state!=='running')return;const ctx=macdAlertAudioContext,now=ctx.currentTime;[0,0.18].forEach(offset=>{const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type='sine';osc.frequency.value=direction==='BULLISH'?880:440;gain.gain.setValueAtTime(.0001,now+offset);gain.gain.exponentialRampToValueAtTime(.16,now+offset+.015);gain.gain.exponentialRampToValueAtTime(.0001,now+offset+.13);osc.connect(gain);gain.connect(ctx.destination);osc.start(now+offset);osc.stop(now+offset+.14)})}catch(e){}}
+function recordMacdCrossover(symbol,tf,direction){macdCrossoverAlerts[symbol+'|'+tf.key]={direction,tf:tf.label,expiresAt:Date.now()+30000};playMacdAlertSound(direction);log('MACD '+direction+' CROSSOVER · '+symbol+' · '+tf.label)}
+function resetMonitoringState(){
+ if(refreshRunning){log('Reset is unavailable while a universe refresh is in progress. Please try again when the scan finishes.');return}
+ matured=[];qualified={};latestValues={};candleCache={};rollingVolumeBySymbol=new Map();priceHistoryBySymbol=new Map();oiBySymbol={};
+ // Keep processed candle timestamps so old candles cannot be replayed as fresh RSI crossings.
+ saveState();$('maturedCount').textContent='0';$('qualifiedCount').textContent='0';
+ $('allContracts').textContent='—';$('volumePassed').textContent='—';
+ $('universeStatus').textContent='Monitoring state reset. Run a scan to rebuild the matured universe.';
+ $('scanStatus').textContent='Waiting for the next scan. Existing WebSocket monitoring remains active.';
+ renderQualified();renderDiagnostic([]);log('Reset complete: matured universe, qualified entries, diagnostic values, rolling-volume cache, OI readings and 24-hour admission timers cleared. Saved settings and WebSocket monitoring were preserved.');
+ }
+function setStatus(s,live){$('statusText').textContent=s;$('liveDot').className=live?'dot live':'dot'}
+function nfmt(n,d=2){return Number(n).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d})}
+function wait(ms){return new Promise(r=>setTimeout(r,ms))}
+async function scheduleRequest(){const slot=requestSchedule.then(async()=>{const delay=Math.max(0,nextRequestAt-Date.now());if(delay)await wait(delay);lastRequestAt=Date.now();nextRequestAt=lastRequestAt+35});requestSchedule=slot.catch(()=>{});return slot}
+async function getJson(url){let lastError;for(let attempt=0;attempt<3;attempt++){try{await scheduleRequest();const res=await fetch(url,{cache:'no-store'});if(res.status===429||res.status===418){const retry=Math.max(2,Number(res.headers.get('Retry-After')||2));nextRequestAt=Math.max(nextRequestAt,Date.now()+retry*1000);throw new Error('Binance rate limit HTTP '+res.status)}if(!res.ok)throw new Error('HTTP '+res.status);return await res.json()}catch(e){lastError=e;if(attempt<2)await wait(400*(attempt+1))}}requestFailures++;throw lastError||new Error('Request failed')}
+async function pool(items,workers,fn){let next=0;const count=Math.min(workers,items.length);await Promise.all(Array.from({length:count},async()=>{while(next<items.length){const item=items[next++];try{await fn(item)}catch(e){log('Failed '+(item.symbol||item)+': '+e.message)}}}))}
+function syncUniverseMode(){const top=$('universeMode').value==='topbottom';$('thresholdField').style.display=top?'none':'';$('topField').style.display=top?'':'none';$('bottomField').style.display=top?'':'none'}
+async function getExchangeSymbols(){if(exchangeSymbols)return exchangeSymbols;const info=await getJson(API+'/fapi/v1/exchangeInfo');exchangeSymbols=info.symbols.filter(s=>s.status==='TRADING'&&s.contractType==='PERPETUAL'&&s.quoteAsset==='USDT').map(s=>s.symbol);return exchangeSymbols}
+async function buildMaturedUniverse(){
+ setStatus('Building market universe',true);
+ const [symbols,tickers]=await Promise.all([getExchangeSymbols(),getJson(API+'/fapi/v1/ticker/24hr')]);
+ const tickMap=new Map(tickers.map(t=>[t.symbol,t]));
+ const minVol=Math.max(0,Number($('minVolume').value)||0);
+ const passed=symbols.map(symbol=>{const t=tickMap.get(symbol);return t?{symbol,change:Number(t.priceChangePercent)||0,volume:Number(t.quoteVolume)||0}:null}).filter(x=>x&&x.volume>=minVol);
+ let selected=[];
+ if($('universeMode').value==='threshold'){
+  const threshold=Math.max(0,Number($('changeThreshold').value)||0);
+  selected=passed.filter(x=>x.change>=threshold||x.change<=-threshold).sort((a,b)=>Math.abs(b.change)-Math.abs(a.change));
+ }else{
+  const gainers=passed.slice().sort((a,b)=>b.change-a.change).slice(0,Math.max(0,Math.min(200,Number($('topCount').value)||0)));
+  const losers=passed.slice().sort((a,b)=>a.change-b.change).slice(0,Math.max(0,Math.min(200,Number($('bottomCount').value)||0)));
+  const map=new Map();[...gainers,...losers].forEach(x=>map.set(x.symbol,x));selected=Array.from(map.values()).sort((a,b)=>Math.abs(b.change)-Math.abs(a.change));
+ }
+ matured=selected;
+ $('allContracts').textContent=symbols.length;$('volumePassed').textContent=passed.length;$('maturedCount').textContent=matured.length;
+ $('universeStatus').textContent='Built '+new Date().toLocaleTimeString()+' · '+symbols.length+' active USDT perpetuals · '+passed.length+' passed 24H quote volume ≥ '+nfmt(minVol,0)+' USDT · '+matured.length+' selected by '+($('universeMode').value==='threshold'?'±'+nfmt(Number($('changeThreshold').value)||0,1)+'% 24H change':'Top '+$('topCount').value+' / Bottom '+$('bottomCount').value)+'.';
+ return matured;
+}
+function emaLatest(closes,period){
+ if(closes.length<period)return null;
+ let value=closes.slice(0,period).reduce((a,b)=>a+b,0)/period;
+ const alpha=2/(period+1);
+ for(let i=period;i<closes.length;i++)value=closes[i]*alpha+value*(1-alpha);
+ return value;
+}
+function emaSnapshot(closes){
+ const e7=emaLatest(closes,7),e25=emaLatest(closes,25),e99=emaLatest(closes,99);
+ if(![e7,e25,e99].every(Number.isFinite))return null;
+ const alignment=e7>e25&&e25>e99?'BULLISH':e7<e25&&e25<e99?'BEARISH':'MIXED';
+ return {e7,e25,e99,alignment};
+}
+function emaFmt(v){return Number(v).toPrecision(6)}
+function emaSeries(values,period){
+ const out=new Array(values.length).fill(null);
+ let start=values.findIndex(Number.isFinite);if(start<0||values.length-start<period)return out;
+ let seed=0;for(let i=start;i<start+period;i++){if(!Number.isFinite(values[i]))return out;seed+=values[i]}
+ let value=seed/period;out[start+period-1]=value;const alpha=2/(period+1);
+ for(let i=start+period;i<values.length;i++){if(!Number.isFinite(values[i]))continue;value=values[i]*alpha+value*(1-alpha);out[i]=value}
+ return out;
+}
+function supertrendSnapshot(highs,lows,closes,period=10,multiplier=3){
+ const n=closes.length;if(n<period+1||highs.length!==n||lows.length!==n)return null;
+ const tr=new Array(n).fill(null),atr=new Array(n).fill(null);
+ for(let i=1;i<n;i++)tr[i]=Math.max(highs[i]-lows[i],Math.abs(highs[i]-closes[i-1]),Math.abs(lows[i]-closes[i-1]));
+ let seed=0;for(let i=1;i<=period;i++){if(!Number.isFinite(tr[i]))return null;seed+=tr[i]}
+ atr[period]=seed/period;
+ for(let i=period+1;i<n;i++)atr[i]=((atr[i-1]*(period-1))+tr[i])/period;
+ let finalUpper=null,finalLower=null,direction='BEARISH',value=null;
+ for(let i=period;i<n;i++){
+  const mid=(highs[i]+lows[i])/2,basicUpper=mid+multiplier*atr[i],basicLower=mid-multiplier*atr[i];
+  const nextUpper=finalUpper===null||basicUpper<finalUpper||closes[i-1]>finalUpper?basicUpper:finalUpper;
+  const nextLower=finalLower===null||basicLower>finalLower||closes[i-1]<finalLower?basicLower:finalLower;
+  if(direction==='BEARISH'&&closes[i]>nextUpper)direction='BULLISH';
+  else if(direction==='BULLISH'&&closes[i]<nextLower)direction='BEARISH';
+  finalUpper=nextUpper;finalLower=nextLower;value=direction==='BULLISH'?finalLower:finalUpper;
+ }
+ if(!Number.isFinite(value))return null;
+ return {direction,value,period,multiplier};
+}
+function supertrendCell(st){
+ if(!st||!Number.isFinite(st.value))return '<span class="muted">—</span>';
+ const cls=st.direction==='BULLISH'?'green':'red';
+ return '<span class="'+cls+'">'+st.direction+'</span><br><span class="note">'+nfmt(st.value,6)+'</span>';
+}
+function macdSnapshot(closes){
+ const fast=emaSeries(closes,12),slow=emaSeries(closes,26);
+ const line=closes.map((_,i)=>Number.isFinite(fast[i])&&Number.isFinite(slow[i])?fast[i]-slow[i]:NaN);
+ const signal=emaSeries(line,9),i=closes.length-1;
+ if(!Number.isFinite(line[i])||!Number.isFinite(signal[i]))return null;
+ const hist=line[i]-signal[i],prevHist=i>0&&Number.isFinite(line[i-1])&&Number.isFinite(signal[i-1])?line[i-1]-signal[i-1]:null;
+ return {dif:line[i],dea:signal[i],hist,prevHist,direction:prevHist===null?'—':hist>prevHist?'RISING':hist<prevHist?'FALLING':'FLAT'};
+}
+function macdCell(m){
+ if(!m)return '<span class="muted">—</span>';
+ const cls=m.hist>=0?'green':'red',dir=m.direction==='RISING'?'↑':m.direction==='FALLING'?'↓':'→';
+ return '<span class="note">DIF '+emaFmt(m.dif)+'<br>DEA '+emaFmt(m.dea)+'<br><b class="'+cls+'">H '+emaFmt(m.hist)+' '+dir+'</b></span>';
+}
+function emaCell(e){if(!e)return '<span class="muted">—</span>';const cls=e.alignment==='BULLISH'?'green':e.alignment==='BEARISH'?'red':'amber';return '<span class="'+cls+'">'+e.alignment+'</span><br><span class="note">7: '+emaFmt(e.e7)+'<br>25: '+emaFmt(e.e25)+'<br>99: '+emaFmt(e.e99)+'</span>'}
+function rsiSeries(closes,period){
+ const out=new Array(closes.length).fill(null);if(closes.length<=period)return out;
+ let gain=0,loss=0;for(let i=1;i<=period;i++){const diff=closes[i]-closes[i-1];if(diff>0)gain+=diff;else loss-=diff}
+ let avgGain=gain/period,avgLoss=loss/period;
+ const calc=()=>avgLoss===0?(avgGain===0?50:100):100-(100/(1+avgGain/avgLoss));
+ out[period]=calc();
+ for(let i=period+1;i<closes.length;i++){const diff=closes[i]-closes[i-1],g=diff>0?diff:0,l=diff<0?-diff:0;avgGain=((avgGain*(period-1))+g)/period;avgLoss=((avgLoss*(period-1))+l)/period;out[i]=calc()}
+ return out;
+}
+
+async function bootstrapTimeframe(symbol,tf,period,threshold){
+ const key=symbol+'|'+tf.key;
+ const klines=await getJson(API+'/fapi/v1/klines?symbol='+encodeURIComponent(symbol)+'&interval='+tf.interval+'&limit=100');
+ if(!Array.isArray(klines)||klines.length<period+2)throw new Error('Insufficient candles for '+tf.label);
+ const closed=klines.filter(k=>Number(k[6])<=Date.now());
+ if(closed.length<period+2)throw new Error('Insufficient completed candles for '+tf.label);
+ const closes=closed.map(k=>Number(k[4])),times=closed.map(k=>Number(k[6]));
+ const highs=closed.map(k=>Number(k[2])),lows=closed.map(k=>Number(k[3]));
+ const values=rsiSeries(closes,period),idx=values.length-1,current=values[idx],previous=values[idx-1];
+ const macd=['1m','3m','5m','15m','30m','1h'].includes(tf.key)?macdSnapshot(closes):null;
+ const st=supertrendSnapshot(highs,lows,closes,10,3);
+ if(current===null||previous===null||!Number.isFinite(current))throw new Error('RSI unavailable for '+tf.label);
+ const lastDone=Number(processed[key]||0),crosses=[];
+ if(lastDone){const next=times.findIndex(t=>t>lastDone),first=next<0?idx+1:Math.max(period+1,next);for(let i=first;i<=idx;i++){if(values[i-1]!==null&&values[i-1]<=threshold&&values[i]>threshold)crosses.push({tf:tf.label,rsi:values[i],previousRsi:values[i-1],candleCloseTime:times[i]})}}
+ processed[key]=times[idx];candleCache[key]={closes:closes.slice(-100),highs:highs.slice(-100),lows:lows.slice(-100),times:times.slice(-100),...(tf.key==='1m'?{volumeBuckets:closed.slice(-100).map(k=>({time:Number(k[0]),quote:Number(k[7])||0}))}:{})};
+ return {value:current,previous,crosses,candleCloseTime:times[idx],ema:TIMEFRAMES.slice(0,4).some(t=>t.key===tf.key)?emaSnapshot(closes):null,macd,st};
+}
+function handleClosedKline(symbol,tf,close,high,low,time){
+ const key=symbol+'|'+tf.key,cache=candleCache[key];if(!cache)return false;
+ const last=cache.times[cache.times.length-1],ms={'1m':60000,'3m':180000,'5m':300000,'15m':900000,'30m':1800000,'1h':3600000,'2h':7200000,'4h':14400000}[tf.key];
+ if(time<=last||time-last>ms*1.5)return false;
+ cache.closes.push(close);cache.highs.push(high);cache.lows.push(low);cache.times.push(time);if(cache.closes.length>100){cache.closes.shift();cache.highs.shift();cache.lows.shift();cache.times.shift()}
+ const period=Math.max(2,Math.min(100,Number($('rsiPeriod').value)||14)),threshold=Math.max(1,Math.min(99,Number($('rsiThreshold').value)||80));
+ const vals=rsiSeries(cache.closes,period),i=vals.length-1,current=vals[i],previous=vals[i-1];if(!Number.isFinite(current)||!Number.isFinite(previous))return false;
+ processed[key]=time;
+ const row=latestValues[symbol]||{values:{},emas:{},macds:{},errors:[]};const previousMacd=row.macds?.[tf.key];row.values[tf.key]=current;
+ if(TIMEFRAMES.slice(0,4).some(t=>t.key===tf.key))row.emas[tf.key]=emaSnapshot(cache.closes);if(['1m','3m','5m','15m','30m','1h'].includes(tf.key)){const currentMacd=macdSnapshot(cache.closes);row.macds[tf.key]=currentMacd;if(['1m','3m','5m','15m'].includes(tf.key)&&previousMacd&&currentMacd&&Number.isFinite(previousMacd.dif)&&Number.isFinite(previousMacd.dea)){const direction=previousMacd.dif<=previousMacd.dea&&currentMacd.dif>currentMacd.dea?'BULLISH':previousMacd.dif>=previousMacd.dea&&currentMacd.dif<currentMacd.dea?'BEARISH':null;if(direction&&visibleSymbolsByTf[tf.key]?.has(symbol))recordMacdCrossover(symbol,tf,direction)}}
+ row.sts=row.sts||{};row.sts[tf.key]=supertrendSnapshot(cache.highs,cache.lows,cache.closes,10,3);
+ row.updatedAt=Date.now();row.errors=(row.errors||[]).filter(e=>!e.startsWith(tf.label+':'));latestValues[symbol]=row;
+ if(previous<=threshold&&current>threshold){
+  const hit={tf:tf.label,rsi:current,previousRsi:previous,candleCloseTime:time};
+  if(admit(symbol,[hit])){const q=qualified[symbol];log('ADMITTED '+symbol+' · RSI crossed '+threshold+' on '+tf.label+' (RSI '+nfmt(current,1)+') · retention until '+new Date(q.expiresAt).toLocaleTimeString());renderQualified()}
+  renderDiagnostic([{symbol,tfKey:tf.key,tf:tf.label,rsi:current}]);
+ }else{if(qualified[symbol])renderQualified();renderDiagnostic([])}
+ return true;
+}
+function handleWebSocketMessage(raw){
+ let msg;try{msg=JSON.parse(raw)}catch(e){return}
+ if(msg&&msg.code){log('WebSocket error '+msg.code+': '+msg.msg);return}
+ const data=msg.data||msg;if(data.e==='aggTrade'){handleAggregateTrade(data);return}const k=data.k;if(!k||!k.x)return;
+ const tf=TIMEFRAMES.find(t=>t.interval===k.i);if(!tf)return;
+ const symbol=String(k.s||data.s||'').toUpperCase(),close=Number(k.c),high=Number(k.h),low=Number(k.l),time=Number(k.T);
+ if(!symbol||!Number.isFinite(close)||!Number.isFinite(high)||!Number.isFinite(low)||!Number.isFinite(time))return;
+ const key=symbol+'|'+tf.key,cache=candleCache[key],last=cache?.times?.[cache.times.length-1];
+ const ms={'1m':60000,'3m':180000,'5m':300000,'15m':900000,'30m':1800000,'1h':3600000,'2h':7200000,'4h':14400000}[tf.key];
+ if(!cache||time-last>ms*1.5){
+  if(!recoveringKeys.has(key)){recoveringKeys.add(key);const period=Math.max(2,Math.min(100,Number($('rsiPeriod').value)||14)),threshold=Math.max(1,Math.min(99,Number($('rsiThreshold').value)||80));bootstrapTimeframe(symbol,tf,period,threshold).then(r=>{const row=latestValues[symbol]||{values:{},emas:{},macds:{},errors:[]};row.values[tf.key]=r.value;if(r.ema)row.emas[tf.key]=r.ema;if(r.macd)row.macds[tf.key]=r.macd;row.sts=row.sts||{};row.sts[tf.key]=r.st;latestValues[symbol]=row;r.crosses.forEach(h=>{if(admit(symbol,[h])){saveState();renderQualified();log('ADMITTED '+symbol+' · recovered '+tf.label+' RSI crossing')}});renderDiagnostic([])}).catch(e=>log('REST recovery '+symbol+' '+tf.label+': '+e.message)).finally(()=>{saveState();recoveringKeys.delete(key)})}
+  return;
+ }
+ if(tf.key==='1m')updateRollingVolumeFromClosedKline(symbol,k);if(handleClosedKline(symbol,tf,close,high,low,time))saveState();
+}
+
+function volumeState(symbol){
+ let x=rollingVolumeBySymbol.get(symbol);
+ if(!x){x={buckets:new Map(),lastTradeAt:0,updatedAt:0,seeded:false};rollingVolumeBySymbol.set(symbol,x)}
+ return x;
+}
+function seedRollingVolumeFromCache(symbol){
+ const cache=candleCache[symbol+'|1m'];if(!cache||!cache.volumeBuckets)return;
+ const x=volumeState(symbol);x.buckets.clear();
+ for(const item of cache.volumeBuckets){if(Number.isFinite(item.time)&&Number.isFinite(item.quote))x.buckets.set(item.time,Math.max(0,item.quote))}
+ x.seeded=true;x.updatedAt=Date.now();trimRollingVolume(x);
+}
+function trimRollingVolume(x){
+ const cutoff=Date.now()-16*60000;
+ for(const time of x.buckets.keys())if(time<cutoff)x.buckets.delete(time);
+}
+function handleAggregateTrade(trade){
+ const symbol=String(trade.s||'').toUpperCase(),time=Number(trade.T),price=Number(trade.p),qty=Number(trade.q);
+ if(!symbol||!(time>0&&price>0&&qty>0))return;
+ const x=volumeState(symbol),sec=Math.floor(time/1000)*1000;
+ x.buckets.set(sec,(x.buckets.get(sec)||0)+price*qty);
+ let history=priceHistoryBySymbol.get(symbol);if(!history){history=[];priceHistoryBySymbol.set(symbol,history)}
+ const last=history[history.length-1];if(last&&Math.floor(last.time/1000)*1000===sec){last.time=time;last.price=price}else history.push({time,price});
+ const cutoff=time-75000;while(history.length&&history[0].time<cutoff)history.shift();
+ x.lastTradeAt=time;x.updatedAt=Date.now();trimRollingVolume(x);
+}
+function rollingPriceChange1m(symbol){
+ const history=priceHistoryBySymbol.get(symbol);if(!history||history.length<2)return null;
+ const latest=history[history.length-1],target=latest.time-60000;let baseline=null,bestGap=Infinity;
+ for(const point of history){const gap=Math.abs(point.time-target);if(gap<bestGap){bestGap=gap;baseline=point}}
+ if(!baseline||bestGap>5000||latest.time-baseline.time<55000)return null;
+ return (latest.price/baseline.price-1)*100;
+}
+function updateRollingVolumeFromClosedKline(symbol,k){
+ const cache=candleCache[symbol+'|1m'];if(!cache)return;
+ const open=Number(k.t),quote=Number(k.q);
+ if(!Number.isFinite(open)||!Number.isFinite(quote))return;
+ const item={time:open,quote};
+ cache.volumeBuckets=cache.volumeBuckets||[];
+ const i=cache.volumeBuckets.findIndex(x=>x.time===open);
+ if(i>=0)cache.volumeBuckets[i]=item;else cache.volumeBuckets.push(item);
+ cache.volumeBuckets=cache.volumeBuckets.slice(-100);
+ const x=volumeState(symbol);
+ // The live aggTrade buckets are authoritative for the forming minute. Add
+ // completed minute quote volume only if that minute was not already counted.
+ const minuteStart=Math.floor(open/60000)*60000;
+ if(![...x.buckets.keys()].some(t=>t>=minuteStart&&t<minuteStart+60000))x.buckets.set(open,quote);
+ x.seeded=true;trimRollingVolume(x);
+}
+function rollingQuoteVolume(symbol,minutes){
+ const x=rollingVolumeBySymbol.get(symbol);if(!x||!x.seeded)return null;
+ const cutoff=Date.now()-minutes*60000;let total=0;
+ for(const [time,quote] of x.buckets)if(time>=cutoff)total+=quote;
+ return total;
+}
+function volumeCell(value){
+ if(value===null||!Number.isFinite(value))return '<span class="muted">Loading</span>';
+ return '<span class="note">'+nfmt(value,0)+'</span>';
+}
+function compactVolume(value){
+ if(!Number.isFinite(value))return '—';
+ const compact=(number,suffix)=>{const rounded=Number(number.toFixed(1));return String(rounded)+suffix};
+ if(value>=1e9)return compact(value/1e9,'b');
+ if(value>=1e6)return compact(value/1e6,'m');
+ if(value>=1e3)return compact(value/1e3,'k');
+ return String(Math.round(value));
+}
+function oiCell(symbol){
+ const item=oiBySymbol[symbol];if(!item||!Number.isFinite(item.changePct))return '<span class="muted">'+(item?.error?'Unavailable':'Loading')+'</span>';
+ const cls=item.changePct>0?'green':item.changePct<0?'red':'muted';
+ return '<span class="'+cls+'">'+(item.changePct>0?'+':'')+nfmt(item.changePct,2)+'%</span>';
+}
+async function fetchOiChange(symbol){
+ const now=Date.now(),existing=oiBySymbol[symbol];if(existing&&now-Number(existing.attemptedAt||0)<5*60*1000)return;
+ oiBySymbol[symbol]={...(existing||{}),attemptedAt:now};
+ try{
+  const rows=await getJson(API+'/futures/data/openInterestHist?symbol='+encodeURIComponent(symbol)+'&period=5m&limit=300');
+  if(!Array.isArray(rows)||rows.length<2)throw new Error('Insufficient OI history');
+  const points=rows.map(x=>({time:Number(x.timestamp),value:Number(x.sumOpenInterestValue)})).filter(x=>Number.isFinite(x.time)&&Number.isFinite(x.value)&&x.value>0).sort((a,b)=>a.time-b.time);
+  if(points.length<2)throw new Error('OI value history unavailable');
+  const latest=points[points.length-1],target=latest.time-24*60*60*1000;let baseline=null,bestGap=Infinity;
+  for(const point of points){const gap=Math.abs(point.time-target);if(gap<bestGap){bestGap=gap;baseline=point}}
+  if(!baseline||bestGap>5*60*1000)throw new Error('No OI baseline close to 24 hours ago');
+  oiBySymbol[symbol]={changePct:(latest.value/baseline.value-1)*100,currentValue:latest.value,previousValue:baseline.value,currentTime:latest.time,previousTime:baseline.time,attemptedAt:now,updatedAt:Date.now(),error:null};
+ }catch(e){oiBySymbol[symbol]={...(oiBySymbol[symbol]||{}),attemptedAt:now,error:e.message}}
+}
+async function refreshOiData(symbols,workers){await pool(symbols,workers,async symbol=>fetchOiChange(symbol))}
+function handleSocketMessage(raw){handleWebSocketMessage(raw)}
+function socketStatus(){
+ const open=wsSockets.filter(x=>x.readyState===WebSocket.OPEN).length;
+ setStatus(open?'WebSocket live '+open+'/'+wsSockets.length:'Connecting WebSocket',open>0);
+}
+function connectShard(symbols,generation,index){
+ if(!wsRunning||generation!==wsGeneration)return;
+ wsSockets=wsSockets.filter(x=>x.readyState===WebSocket.OPEN||x.readyState===WebSocket.CONNECTING);const socket=new WebSocket('wss://fstream.binance.com/market/stream');wsSockets.push(socket);
+ socket.onopen=()=>{
+  if(generation!==wsGeneration){socket.close();return}
+  const streams=[];symbols.forEach(sym=>{TIMEFRAMES.forEach(tf=>streams.push(sym.toLowerCase()+'@kline_'+tf.interval));streams.push(sym.toLowerCase()+'@aggTrade')});
+  let offset=0;
+  const send=()=>{if(generation!==wsGeneration||socket.readyState!==WebSocket.OPEN)return;if(offset>=streams.length)return;socket.send(JSON.stringify({method:'SUBSCRIBE',params:streams.slice(offset,offset+64),id:index*1000+Math.floor(offset/64)+1}));offset+=64;if(offset<streams.length)setTimeout(send,250)};
+  send();log('WebSocket connection '+(index+1)+' open for '+symbols.length+' coins.');socketStatus();
+ };
+ socket.onmessage=e=>handleSocketMessage(e.data);
+ socket.onerror=()=>{try{socket.close()}catch(e){}};
+ socket.onclose=()=>{if(generation!==wsGeneration||!wsRunning)return;socketStatus();setTimeout(()=>{if(wsRunning&&generation===wsGeneration)connectShard(symbols,generation,index)},3000)};
+}
+function syncWebSockets(symbols){
+ const unique=Array.from(new Set(symbols)).sort(),signature=unique.join(',');
+ if(signature===wsTargetSignature&&wsSockets.length)return;
+ wsTargetSignature=signature;wsGeneration++;const generation=wsGeneration;
+ wsSockets.forEach(x=>{try{x.close()}catch(e){}});wsSockets=[];
+ if(!wsRunning||!unique.length)return;
+ for(let i=0;i<unique.length;i+=100)connectShard(unique.slice(i,i+100),generation,Math.floor(i/100));
+ log('WebSocket subscriptions requested: '+unique.length+' coins across 8 timeframes.');
+}
+function monitoredSymbols(){
+ const set=new Set(matured.map(x=>x.symbol));Object.keys(qualified).forEach(x=>set.add(x));return Array.from(set);
+}
+async function bootstrapSymbol(coin){
+ const period=Math.max(2,Math.min(100,Number($('rsiPeriod').value)||14)),threshold=Math.max(1,Math.min(99,Number($('rsiThreshold').value)||80));
+ const values={},emas={},macds={},sts={},hits=[],errors=[];
+ for(const tf of TIMEFRAMES){
+  try{const r=await bootstrapTimeframe(coin.symbol,tf,period,threshold);values[tf.key]=r.value;if(r.ema)emas[tf.key]=r.ema;if(r.macd)macds[tf.key]=r.macd;sts[tf.key]=r.st;r.crosses.forEach(h=>hits.push({...h,tfKey:tf.key}))}
+  catch(e){values[tf.key]=null;errors.push(tf.label+': '+e.message)}
+ }
+ latestValues[coin.symbol]={values,emas,macds,sts,errors,updatedAt:Date.now()};seedRollingVolumeFromCache(coin.symbol);
+ if(admit(coin.symbol,hits)){const q=qualified[coin.symbol];log('ADMITTED '+coin.symbol+' · REST catch-up found a new completed-candle cross on '+q.triggerTf)}
+}
+async function refreshUniverseAndFeeds(){
+ if(refreshRunning)return;refreshRunning=true;scanRunning=true;$('scanBtn').disabled=true;const started=Date.now();
+ try{
+  pruneQualified();await buildMaturedUniverse();
+  const map=new Map(matured.map(x=>[x.symbol,x]));
+  Object.keys(qualified).forEach(symbol=>{if(!map.has(symbol))map.set(symbol,{symbol,retained:true,change:null,volume:null})});
+  const list=Array.from(map.values()),missing=list.filter(c=>TIMEFRAMES.some(tf=>!candleCache[c.symbol+'|'+tf.key]));
+  const workers=Math.max(1,Math.min(20,Math.floor(Number($('concurrentWorkers').value)||8)));
+  $('scanStatus').textContent='Initializing '+missing.length+' new coins from REST history; live updates use WebSocket.';
+  let done=0;
+  await pool(missing,workers,async coin=>{await bootstrapSymbol(coin);done++;$('scanStatus').textContent='Initial history '+done+'/'+missing.length+' coins · '+requestFailures+' REST failures.'});
+   await refreshOiData(list.map(x=>x.symbol),workers);
+  saveState();renderQualified();renderDiagnostic([]);
+  syncWebSockets(monitoredSymbols());lastScanAt=Date.now();
+  $('scanStatus').textContent='WebSocket live feed · '+list.length+' coins × 8 timeframes · '+missing.length+' initialized · '+requestFailures+' REST failures · refreshed '+new Date().toLocaleTimeString()+'.';
+  socketStatus();log('Feed initialized: '+list.length+' coins monitored on live WebSocket.');
+ }catch(e){log('FEED ERROR: '+e.message);setStatus('Error',false)}
+ finally{refreshRunning=false;scanRunning=false;$('scanBtn').disabled=false;if(autoRunning)scheduleUniverseRefresh()}
+}
+function scheduleUniverseRefresh(){
+ if(!autoRunning)return;const seconds=Math.max(15,Math.min(3600,Number($('scanInterval').value)||60));
+ clearTimeout(scanTimer);scanTimer=setTimeout(()=>refreshUniverseAndFeeds(),seconds*1000);
+}
+function startOnce(){prepareMacdAlertAudio();wsRunning=true;$('stopBtn').disabled=false;if(!refreshRunning)refreshUniverseAndFeeds()}
+function startAuto(){
+ if(autoRunning)return;prepareMacdAlertAudio();autoRunning=true;wsRunning=true;$('startBtn').disabled=true;$('stopBtn').disabled=false;
+ log('Live WebSocket monitoring and periodic market-universe refresh started.');if(!refreshRunning)refreshUniverseAndFeeds();
+}
+function stopAuto(){
+ autoRunning=false;wsRunning=false;clearTimeout(scanTimer);scanTimer=null;wsGeneration++;
+ wsSockets.forEach(x=>{try{x.close()}catch(e){}});wsSockets=[];wsTargetSignature='';
+ $('startBtn').disabled=false;$('stopBtn').disabled=true;setStatus('Stopped',false);
+ log('WebSocket monitoring stopped. Existing 24-hour admissions remain saved.');
+}
+function pruneQualified(){const now=Date.now();let changed=false;for(const [symbol,item] of Object.entries(qualified)){if(now>=Number(item.expiresAt)){delete qualified[symbol];changed=true}}if(changed)saveState()}
+function admit(symbol,hits){
+ if(!hits.length||qualified[symbol])return false;
+ const valid=hits.filter(h=>Date.now()-h.candleCloseTime<24*60*60*1000).sort((a,b)=>a.candleCloseTime-b.candleCloseTime);
+ if(!valid.length)return false;
+ const first=valid[0],admittedAt=Date.now();
+ qualified[symbol]={symbol,triggerTf:first.tf,triggerRsi:first.rsi,previousRsi:first.previousRsi,crossedAt:first.candleCloseTime,admittedAt,expiresAt:admittedAt+24*60*60*1000,otherCrosses:valid.slice(1).map(h=>h.tf)};
+ return true;
+}
+function fmtTime(ms){return new Date(ms).toLocaleTimeString()}
+function remaining(ms){if(ms<=0)return 'Expired';const sec=Math.floor(ms/1000),h=Math.floor(sec/3600),m=Math.floor((sec%3600)/60),s=sec%60;return h+'h '+m+'m '+s+'s'}
+function rsiCell(v,threshold,hit){if(v===null||v===undefined||!Number.isFinite(Number(v)))return '<span class="muted">—</span>';const value=Number(v),cls=value<=35?'rsi-purple':value<45?'green':value<=55?'rsi-yellow':value<=65?'rsi-blue':value<=75?'rsi-brown':'red';return '<span class="'+cls+'">'+nfmt(value,1)+'</span>'}
+function renderQualified(){
+ pruneQualified();const entries=Object.values(qualified).sort((a,b)=>b.admittedAt-a.admittedAt);$('qualifiedCount').textContent=entries.length;
+ $('qualifiedRows').innerHTML=entries.map((q,i)=>{const vals=latestValues[q.symbol]?.values||{};return '<tr class="qual-row"><td>'+(i+1)+'</td><td><b>'+q.symbol+'</b></td><td><span class="pill">'+q.triggerTf+'</span></td><td>'+rsiCell(q.triggerRsi,Number($('rsiThreshold').value),false)+'</td><td>'+new Date(q.admittedAt).toLocaleString()+'</td><td>'+new Date(q.expiresAt).toLocaleString()+'</td><td class="green">'+remaining(q.expiresAt-Date.now())+'</td>'+TIMEFRAMES.map(tf=>'<td>'+rsiCell(vals[tf.key],Number($('rsiThreshold').value),false)+'</td>').join('')+'</tr>'}).join('')||'<tr><td colspan="15" class="muted">No coins admitted yet. A fresh RSI cross above the threshold is required.</td></tr>';
+}
+function renderTimeframeBoxes(){
+ const symbols=monitoredSymbols().sort();
+ const boxes=[['1m','rsiBox1m','rsiMin1m','rsiMax1m'],['3m','rsiBox3m','rsiMin3m','rsiMax3m'],['5m','rsiBox5m','rsiMin5m','rsiMax5m'],['15m','rsiBox15m','rsiMin15m','rsiMax15m']];
+ boxes.forEach(([tf,id,minId,maxId])=>{
+  const el=$(id);if(!el)return;
+  const minRaw=$(minId).value.trim(),maxRaw=$(maxId).value.trim();
+  const min=minRaw===''?null:Number(minRaw),max=maxRaw===''?null:Number(maxRaw);
+  if((min!==null&&(!Number.isFinite(min)||min<0||min>100))||(max!==null&&(!Number.isFinite(max)||max<0||max>100))||(min!==null&&max!==null&&min>max)){
+   el.innerHTML='<div class="tf-filter-error">Enter a valid RSI range from 0 to 100.</div>';return;
+  }
+  const bullOnly=$('stBull'+tf).checked,bearOnly=$('stBear'+tf).checked;
+  const stFiltering=bullOnly||bearOnly,rsiFiltering=min!==null||max!==null;
+  const macdBullOnly=$('macdBull'+tf).checked,macdBearOnly=$('macdBear'+tf).checked,macdFiltering=macdBullOnly||macdBearOnly;
+  const changeMinRaw=$('changeMin'+tf).value.trim(),changeMaxRaw=$('changeMax'+tf).value.trim(),changeMin=changeMinRaw===''?null:Number(changeMinRaw),changeMax=changeMaxRaw===''?null:Number(changeMaxRaw),changeFiltering=changeMin!==null||changeMax!==null;
+  if((changeMin!==null&&!Number.isFinite(changeMin))||(changeMax!==null&&!Number.isFinite(changeMax))||(changeMin!==null&&changeMax!==null&&changeMin>changeMax)){el.innerHTML='<div class="tf-filter-error">Enter a valid 24H change range; minimum must not exceed maximum.</div>';return;}
+  const volume5mEnabled=$('volumeFilter5mEnabled').checked,volume15mEnabled=$('volumeFilter15mEnabled').checked;
+  const volume5mMin=Number($('volumeFilter5mMin').value),volume15mMin=Number($('volumeFilter15mMin').value);
+  if((volume5mEnabled&&(!Number.isFinite(volume5mMin)||volume5mMin<0))||(volume15mEnabled&&(!Number.isFinite(volume15mMin)||volume15mMin<0))){
+   el.innerHTML='<div class="tf-filter-error">Enter valid non-negative rolling volume minimums in USDT.</div>';return;
+  }
+  const oiFiltering=$('oiFilterEnabled').checked,oiMinRaw=$('oiFilterMin').value.trim(),oiMaxRaw=$('oiFilterMax').value.trim(),oiMin=oiMinRaw===''?null:Number(oiMinRaw),oiMax=oiMaxRaw===''?null:Number(oiMaxRaw);
+  if(oiFiltering&&((oiMin!==null&&!Number.isFinite(oiMin))||(oiMax!==null&&!Number.isFinite(oiMax))||(oiMin!==null&&oiMax!==null&&oiMin>oiMax))){
+   el.innerHTML='<div class="tf-filter-error">Enter a valid 24H OI change range; minimum must not exceed maximum.</div>';return;
+  }
+  const changeBySymbol=new Map(matured.map(coin=>[coin.symbol,coin.change]));
+  const visible=symbols.filter(symbol=>{
+   if(volume5mEnabled){const volume=rollingQuoteVolume(symbol,5);if(!Number.isFinite(volume)||volume<volume5mMin)return false;}
+   if(volume15mEnabled){const volume=rollingQuoteVolume(symbol,15);if(!Number.isFinite(volume)||volume<volume15mMin)return false;}
+   if(oiFiltering&&(oiMin!==null||oiMax!==null)){const oiChange=oiBySymbol[symbol]?.changePct;if(!Number.isFinite(oiChange)||(oiMin!==null&&oiChange<oiMin)||(oiMax!==null&&oiChange>oiMax))return false;}
+   const value=latestValues[symbol]?.values?.[tf];
+   if(changeFiltering){const change=changeBySymbol.get(symbol);if(!Number.isFinite(change)||(changeMin!==null&&change<changeMin)||(changeMax!==null&&change>changeMax))return false;}
+   if(rsiFiltering&&(!Number.isFinite(value)||(min!==null&&value<min)||(max!==null&&value>max)))return false;
+   if(stFiltering){
+    const direction=latestValues[symbol]?.sts?.[tf]?.direction;
+    if(!((bullOnly&&direction==='BULLISH')||(bearOnly&&direction==='BEARISH')))return false;
+   }
+   if(macdFiltering){
+    const hist=latestValues[symbol]?.macds?.[tf]?.hist;
+    if(!Number.isFinite(hist)||!((macdBullOnly&&hist>0)||(macdBearOnly&&hist<0)))return false;
+   }
+   if(['1m','3m','5m'].includes(tf)){
+    const stHtfKeys=['15m','30m','1h'].filter(key=>$('htfStTf'+key).checked);
+    if(stHtfKeys.length){
+     for(const htf of stHtfKeys){const direction=latestValues[symbol]?.sts?.[htf]?.direction;if(direction!=='BULLISH')return false;}
+    }
+    const macdHtfKeys=['15m','30m','1h'].filter(key=>$('htfMacdTf'+key).checked);
+    if(macdHtfKeys.length){
+     for(const htf of macdHtfKeys){const hist=latestValues[symbol]?.macds?.[htf]?.hist;if(!Number.isFinite(hist)||hist<=0)return false;}
+    }
+   }
+   return true;
+  });
+  visibleSymbolsByTf[tf]=new Set(visible);
+  // Sort the four timeframe boxes by the existing RSI colour bands,
+  // from lowest band to highest; sort RSI ascending within each band.
+  const colourBandRank=value=>value<=35?0:value<45?1:value<=55?2:value<=65?3:value<=75?4:5;
+  visible.sort((a,b)=>{
+   const av=latestValues[a]?.values?.[tf],bv=latestValues[b]?.values?.[tf];
+   return colourBandRank(av)-colourBandRank(bv)||av-bv||a.localeCompare(b);
+  });
+  el.innerHTML=visible.map(symbol=>{
+   const value=latestValues[symbol]?.values?.[tf];
+   const shown=rsiCell(value,Number($('rsiThreshold').value),false);
+   const volume=compactVolume(rollingQuoteVolume(symbol,15)),alertKey=symbol+'|'+tf,alert=macdCrossoverAlerts[alertKey];if(alert&&alert.expiresAt<=Date.now())delete macdCrossoverAlerts[alertKey];const active=alert&&alert.expiresAt>Date.now();
+   return '<div class="tf-coin'+(active?' macd-alert '+(alert.direction==='BEARISH'?'macd-bear':'macd-bull'):'')+'"><span class="tf-coin-name">'+symbol+(active?'<span class="macd-alert-tag">MACD '+(alert.direction==='BULLISH'?'↑':'↓')+' '+alert.tf+'</span>':'')+'</span><span class="tf-coin-value">'+shown+'</span><span class="tf-coin-volume">'+volume+'</span></div>';
+  }).join('')||'<div class="tf-empty">No coins match these filters</div>';
+ });
+ const allTfEl=$('rsiBoxAllTf');
+ if(allTfEl){
+  const rawThreshold=$('rsiAllTfThreshold').value.trim(),threshold=rawThreshold===''?null:Number(rawThreshold),rawPriceChange=$('rsiAllTfPriceChangeMin').value.trim(),priceChangeMin=rawPriceChange===''?null:Number(rawPriceChange);
+  if(threshold===null||!Number.isFinite(threshold)||threshold<0||threshold>100||priceChangeMin===null||!Number.isFinite(priceChangeMin)||priceChangeMin<0){
+   allTfEl.innerHTML='<div class="tf-filter-error">Enter a valid RSI threshold (0–100) and non-negative 1m price-change minimum.</div>';
+  }else{
+   const entries=[];
+   symbols.forEach(symbol=>{
+    TIMEFRAMES.forEach(tf=>{
+     const value=latestValues[symbol]?.values?.[tf.key],priceChange=rollingPriceChange1m(symbol);
+     if(Number.isFinite(value)&&value>threshold&&Number.isFinite(priceChange)&&priceChange>=priceChangeMin)entries.push({symbol,tf,value});
+    });
+   });
+   entries.sort((a,b)=>b.value-a.value||a.symbol.localeCompare(b.symbol)||a.tf.key.localeCompare(b.tf.key));
+   allTfEl.innerHTML=entries.map(item=>'<div class="tf-coin"><span class="tf-coin-name">'+item.symbol+' <span class="pill">'+item.tf.label+'</span></span><span class="tf-coin-value">'+rsiCell(item.value,threshold,false)+'</span></div>').join('')||'<div class="tf-empty">No monitored coins are above '+nfmt(threshold,1)+'</div>';
+  }
+ }
+
+}
+function renderDiagnostic(newHits){
+ const hitsBySymbol=new Map();newHits.forEach(h=>{if(!hitsBySymbol.has(h.symbol))hitsBySymbol.set(h.symbol,new Set());hitsBySymbol.get(h.symbol).add(h.tfKey)});
+ $('diagnosticRows').innerHTML=matured.map((coin,i)=>{const row=latestValues[coin.symbol]||{values:{},errors:[]};const hitSet=hitsBySymbol.get(coin.symbol)||new Set();const isQualified=!!qualified[coin.symbol];return '<tr class="'+(isQualified?'qual-row':'')+'"><td>'+(i+1)+'</td><td><b>'+coin.symbol+'</b>'+(isQualified?' <span class="pill">QUALIFIED</span>':'')+'</td><td class="'+(coin.change>=0?'green':'red')+'">'+(coin.change>=0?'+':'')+nfmt(coin.change,2)+'%</td><td>'+nfmt(coin.volume,0)+'</td><td>'+oiCell(coin.symbol)+'</td>'+TIMEFRAMES.map(tf=>'<td>'+rsiCell(row.values[tf.key],Number($('rsiThreshold').value),hitSet.has(tf.key))+'</td>').join('')+TIMEFRAMES.map(tf=>'<td>'+supertrendCell(row.sts?.[tf.key])+'</td>').join('')+TIMEFRAMES.slice(0,4).map(tf=>'<td>'+emaCell(row.emas?.[tf.key])+'</td>').join('')+TIMEFRAMES.slice(0,4).map(tf=>'<td>'+macdCell(row.macds?.[tf.key])+'</td>').join('')+'<td>'+volumeCell(rollingQuoteVolume(coin.symbol,5))+'</td><td>'+volumeCell(rollingQuoteVolume(coin.symbol,15))+'</td><td>'+(isQualified?'<span class="green">ADMITTED</span>':row.errors?.length?'<span class="amber">PARTIAL DATA</span>':'<span class="muted">Not crossed</span>')+'</td></tr>'}).join('')||'<tr><td colspan="32" class="muted">No coins in the matured universe under the current selection.</td></tr>';
+}
+$('saveSettingsBtn').addEventListener('click',saveSettings);$('resetBtn').addEventListener('click',resetMonitoringState);document.querySelectorAll('.rsi-filter-input,.change-filter-input,#rsiAllTfThreshold,#rsiAllTfPriceChangeMin').forEach(el=>el.addEventListener('input',renderTimeframeBoxes));document.querySelectorAll('#volumeFilter5mEnabled,#volumeFilter15mEnabled').forEach(el=>el.addEventListener('change',renderTimeframeBoxes));document.querySelectorAll('#volumeFilter5mMin,#volumeFilter15mMin').forEach(el=>el.addEventListener('input',renderTimeframeBoxes));$('oiFilterEnabled').addEventListener('change',renderTimeframeBoxes);document.querySelectorAll('#oiFilterMin,#oiFilterMax').forEach(el=>el.addEventListener('input',renderTimeframeBoxes));document.querySelectorAll('.st-filter-input,.macd-filter-input,#htfStTf15m,#htfStTf30m,#htfStTf1h,#htfMacdTf15m,#htfMacdTf30m,#htfMacdTf1h').forEach(el=>el.addEventListener('change',renderTimeframeBoxes));
+$('universeMode').addEventListener('change',syncUniverseMode);
+$('scanBtn').addEventListener('click',startOnce);$('startBtn').addEventListener('click',startAuto);$('stopBtn').addEventListener('click',stopAuto);
+setInterval(()=>{if(Object.keys(qualified).length)renderQualified();if(matured.length)renderDiagnostic([]);renderTimeframeBoxes()},1000);
+restoreSettings();syncUniverseMode();pruneQualified();renderQualified();$('qualifiedCount').textContent=Object.keys(qualified).length;
+if(Object.keys(qualified).length)log('Restored '+Object.keys(qualified).length+' unexpired qualified coins from this browser.');
+</script>
+</body></html>
