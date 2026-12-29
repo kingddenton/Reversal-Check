@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Binance +15% Candle Scanner</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#121c2d;--line:#26364d;--muted:#9aabc1;--text:#eef4fb;--green:#27c58b;--red:#ff6577}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:20px}h1{font-size:22px;margin:0 0 5px}.sub{color:var(--muted);margin-bottom:18px}
+.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);padding:12px;border-radius:12px}
+button,select{background:#1d2b40;color:var(--text);border:1px solid #344963;border-radius:8px;padding:9px 13px;font:inherit}
+button{cursor:pointer;background:#245da5;border-color:#3677c8}button:disabled{opacity:.55;cursor:wait}
+.status{color:var(--muted);font-size:12px;margin-left:auto}.stats{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;min-width:130px}
+.stat b{display:block;font-size:20px}.stat span{color:var(--muted);font-size:12px}
+.table-wrap{overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+table{border-collapse:collapse;width:100%;min-width:680px}th,td{padding:11px 13px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--muted);font-size:12px;font-weight:600;background:#162338;position:sticky;top:0}
+th:first-child,td:first-child{text-align:left}tbody tr:last-child td{border-bottom:0}
+.symbol{font-weight:700}.up{color:var(--green);font-weight:700}.down{color:var(--red);font-weight:700}
+.empty{text-align:center;color:var(--muted);padding:28px}.note{color:var(--muted);font-size:12px;line-height:1.5;margin-top:12px}
+@media(max-width:600px){main{padding:12px}h1{font-size:19px}.status{width:100%;margin-left:0}}
+</style>
+</head>
+<body>
+<main>
+<h1>Binance +15% Candle Scanner</h1>
+<div class="sub">USDⓈ-M USDT perpetuals · completed candles · 1m, 3m, 5m and 15m</div>
+<div class="toolbar">
+<button id="scanBtn">Scan now</button>
+<label>Refresh <select id="refresh"><option value="0">Off</option><option value="60000">60 seconds</option><option value="120000" selected>120 seconds</option><option value="300000">5 minutes</option></select></label>
+<label>Threshold <select id="threshold"><option value="15" selected>15%</option><option value="10">10%</option><option value="20">20%</option></select></label>
+<span class="status" id="status">Ready</span>
+</div>
+<div class="stats">
+<div class="stat"><b id="pairs">—</b><span>USDT perpetual pairs</span></div>
+<div class="stat"><b id="checked">—</b><span>Candles checked</span></div>
+<div class="stat"><b id="hits">0</b><span>Qualifying candles</span></div>
+</div>
+<div class="table-wrap"><table>
+<thead><tr><th>Coin</th><th>Timeframe</th><th>Candle change</th><th>USD volume</th><th>Open</th><th>Close</th><th>Candle close (UTC)</th></tr></thead>
+<tbody id="results"><tr><td colspan="7" class="empty">Press “Scan now” to start.</td></tr></tbody>
+</table></div>
+<p class="note">Change is calculated from candle open to close. USD volume is Binance kline quote-asset volume. Only fully closed candles are included. Public market data only; no trades are placed. A full-market scan makes many API requests, so the default refresh is 120 seconds.</p>
+</main>
+<script>
+(() => {
+const BASE='https://fapi.binance.com', INTERVALS=['1m','3m','5m','15m'], CONCURRENCY=8;
+const $=id=>document.getElementById(id);let timer=null,busy=false;
+const fmt=n=>Number(n).toLocaleString(undefined,{maximumFractionDigits:8});
+const money=n=>'$'+Number(n).toLocaleString(undefined,{maximumFractionDigits:0});
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function getJson(url){const r=await fetch(url);if(!r.ok)throw Error('Binance API '+r.status);return r.json()}
+async function scan(){
+if(busy)return;busy=true;$('scanBtn').disabled=true;$('status').textContent='Loading symbols…';
+$('results').innerHTML='<tr><td colspan="7" class="empty">Scanning Binance market data…</td></tr>';
+try{
+const info=await getJson(BASE+'/fapi/v1/exchangeInfo');
+const symbols=info.symbols.filter(s=>s.status==='TRADING'&&s.contractType==='PERPETUAL'&&s.quoteAsset==='USDT').map(s=>s.symbol);
+$('pairs').textContent=symbols.length;
+const tasks=[];for(const symbol of symbols)for(const interval of INTERVALS)tasks.push(async()=>{
+const rows=await getJson(BASE+'/fapi/v1/klines?symbol='+symbol+'&interval='+interval+'&limit=2');
+if(!Array.isArray(rows)||rows.length<2)return null;
+const c=rows[rows.length-2],open=Number(c[1]),close=Number(c[4]),quoteVolume=Number(c[7]);
+if(!open||!Number.isFinite(close))return null;
+const change=(close-open)/open*100;if(Math.abs(change)<Number($('threshold').value))return null;
+return{symbol,interval,change,quoteVolume,open,close,closeTime:Number(c[6])};
+});
+let next=0,done=0;const hits=[];
+async function worker(){while(true){const i=next++;if(i>=tasks.length)return;try{const x=await tasks[i]();if(x)hits.push(x)}catch(e){}done++;$('checked').textContent=done.toLocaleString();$('status').textContent='Scanning '+done.toLocaleString()+' / '+tasks.length.toLocaleString()+' candles…';await sleep(35)}}
+await Promise.all(Array.from({length:CONCURRENCY},worker));
+hits.sort((a,b)=>Math.abs(b.change)-Math.abs(a.change));$('hits').textContent=hits.length;
+$('results').innerHTML=hits.length?hits.map(x=>'<tr><td class="symbol">'+x.symbol+'</td><td>'+x.interval+'</td><td class="'+(x.change>=0?'up':'down')+'">'+(x.change>=0?'+':'')+x.change.toFixed(2)+'%</td><td>'+money(x.quoteVolume)+'</td><td>'+fmt(x.open)+'</td><td>'+fmt(x.close)+'</td><td>'+new Date(x.closeTime).toISOString().replace('T',' ').slice(0,19)+'</td></tr>').join(''):'<tr><td colspan="7" class="empty">No candles met the selected threshold.</td></tr>';
+$('status').textContent='Completed · '+new Date().toLocaleTimeString();
+}catch(e){$('status').textContent='Error: '+e.message;$('results').innerHTML='<tr><td colspan="7" class="empty">Could not complete scan: '+e.message+'. Check connection or retry shortly.</td></tr>'}
+finally{busy=false;$('scanBtn').disabled=false}
+}
+function resetTimer(){if(timer)clearInterval(timer);const ms=Number($('refresh').value);timer=ms?setInterval(()=>{if(!busy)scan()},ms):null}
+$('scanBtn').addEventListener('click',scan);$('refresh').addEventListener('change',resetTimer);$('threshold').addEventListener('change',()=>{if(!busy)scan()});
+resetTimer();scan();
+})();
+</script>
+</body></html>
